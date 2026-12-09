@@ -1,0 +1,111 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam dpi 200
+title Figure: Class Diagram - HydroAssist
+
+enum Role {
+  USER
+  ADMIN
+}
+
+class User {
+  - id : Long
+  - name : String
+  - email : String
+  - passwordHash : String
+  - role : Role
+  - createdAt : LocalDateTime
+  + hasRole(role : Role) : boolean
+}
+
+class SavedDistrict {
+  - id : Long
+  - savedAt : LocalDateTime
+}
+
+class District {
+  - id : Long
+  - name : String
+  - region : String
+  + getUnits() : List<AssessmentUnit>
+}
+
+class AssessmentUnit {
+  - id : Long
+  - name : String
+  - aliases : String
+  + findAssessment(year : String) : Assessment
+}
+
+class Assessment {
+  - id : Long
+  - year : String
+  - rainfallMm : BigDecimal
+  - rechargeHam : BigDecimal
+  - naturalDischargesHam : BigDecimal
+  - extractableHam : BigDecimal
+  - extractionHam : BigDecimal
+  - stagePct : BigDecimal
+  - category : String
+  - qualityFlag : String
+  + computeStagePct() : BigDecimal
+}
+
+class GlossaryTerm {
+  - id : Long
+  - term : String
+  - lang : String
+  - shortText : String
+  - longText : String
+}
+
+class QueryLog {
+  - id : Long
+  - question : String
+  - intent : String
+  - sqlUsed : String
+  - latencyMs : int
+  - askedAt : LocalDateTime
+}
+
+class IngestionLog {
+  - id : Long
+  - fileName : String
+  - rowsLoaded : int
+  - status : String
+  - runAt : LocalDateTime
+}
+
+class ChatService {
+  + handleQuestion(text : String, lang : String) : ChatResponse
+}
+
+class FormulaEngine {
+  + stagePercent(extraction : BigDecimal, extractable : BigDecimal) : BigDecimal
+  + simulate(a : Assessment, reduceX : double, raiseY : double) : SimulationResult
+  + requiredCut(a : Assessment, target : String) : BigDecimal
+}
+
+class CategoryClassifier {
+  + classify(stagePct : BigDecimal) : String
+}
+
+User --> Role
+User "1" -- "0..*" SavedDistrict : saves
+SavedDistrict "0..*" -- "1" District : refers to
+District "1" *-- "1..*" AssessmentUnit : contains
+AssessmentUnit "1" *-- "1..*" Assessment : assessed per year
+User "1" -- "0..*" QueryLog : asks
+User "1" -- "0..*" IngestionLog : triggers
+
+ChatService ..> Assessment : reads
+ChatService ..> GlossaryTerm : looks up
+ChatService ..> QueryLog : writes
+ChatService ..> FormulaEngine : uses
+FormulaEngine ..> CategoryClassifier : uses
+FormulaEngine ..> Assessment : calculates on
+@enduml
