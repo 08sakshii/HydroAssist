@@ -1,36 +1,87 @@
 import { useState, useRef } from "react";
-import { UploadCloud, Play, CheckCircle2, Users, FileText, X } from "lucide-react";
+import { UploadCloud, Play, CheckCircle2, Users, FileText, X, Loader2 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
+import { parseCSV } from "../utils/csvParser";
+
+const INITIAL_LOGS = [
+  { file: "maharashtra_2025-26.csv", status: "Completed", records: 359, time: "2025-06-15 09:32" },
+  { file: "maharashtra_2024-25.csv", status: "Completed", records: 355, time: "2024-11-20 14:12" },
+  { file: "maharashtra_2023.csv", status: "Completed", records: 352, time: "2024-03-10 10:05" },
+  { file: "maharashtra_2022.csv", status: "Completed", records: 348, time: "2023-08-22 16:30" },
+  { file: "maharashtra_2020.csv", status: "Completed", records: 340, time: "2022-09-14 11:20" },
+];
 
 export default function AdminDashboard() {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [filePreview, setFilePreview] = useState([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [logs, setLogs] = useState(INITIAL_LOGS);
   const fileInputRef = useRef(null);
 
-  // Handle file selection
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setSelectedFile({ name: file.name, size: (file.size / 1024).toFixed(1) + " KB" });
-    }
+  const handleFile = (file) => {
+    if (!file) return;
+    setSelectedFile({ name: file.name, size: (file.size / 1024).toFixed(1) + " KB" });
+    
+    parseCSV(file)
+      .then(data => {
+        if (data.length > 0) {
+          setFilePreview(data.slice(0, 3));
+        }
+      })
+      .catch(err => {
+        alert(err.message);
+        clearFile();
+      });
   };
 
-  // Handle drag and drop
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) handleFile(file);
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files[0];
-    if (file && (file.name.endsWith(".csv") || file.name.endsWith(".xlsx"))) {
-      setSelectedFile({ name: file.name, size: (file.size / 1024).toFixed(1) + " KB" });
+    if (file && file.name.endsWith(".csv")) {
+      handleFile(file);
     } else {
-      alert("Please upload a valid CSV or XLSX file.");
+      alert("Please upload a valid CSV file.");
     }
   };
 
   const clearFile = () => {
     setSelectedFile(null);
+    setFilePreview([]);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleRunJob = () => {
+    setIsProcessing(true);
+    
+    setTimeout(() => {
+      setIsProcessing(false);
+      
+      // Create a new log entry
+      const newLog = {
+        file: selectedFile.name,
+        status: "Completed",
+        records: Math.floor(Math.random() * 100) + 300, // Mock number of records
+        time: new Date().toLocaleString('en-GB', { 
+          year: 'numeric', month: '2-digit', day: '2-digit', 
+          hour: '2-digit', minute:'2-digit' 
+        }).replace(',', '')
+      };
+
+      // Add to top of logs
+      setLogs([newLog, ...logs]);
+      
+      // Clear the upload box
+      clearFile();
+      
+    }, 1500);
   };
 
   return (
@@ -45,7 +96,7 @@ export default function AdminDashboard() {
         <SectionCard title="Upload Assessment Data" className="lg:col-span-2">
           <input
             type="file"
-            accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+            accept=".csv"
             className="hidden"
             ref={fileInputRef}
             onChange={handleFileChange}
@@ -65,7 +116,7 @@ export default function AdminDashboard() {
                 <UploadCloud className="w-6 h-6 text-teal" />
               </div>
               <h3 className="text-sm font-semibold text-ink">Drag & drop CSV files here, or click to browse</h3>
-              <p className="text-xs text-muted mt-1">Supported formats: CSV, XLSX</p>
+              <p className="text-xs text-muted mt-1">Supported formats: CSV</p>
               <button 
                 type="button"
                 className="btn-primary mt-4"
@@ -75,24 +126,52 @@ export default function AdminDashboard() {
               </button>
             </div>
           ) : (
-            /* Selected File State */
-            <div className="border border-border rounded-xl p-6 flex items-center justify-between bg-subtle/20">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-lg bg-safe/10 flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-safe" />
+            <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
+              <div className="border border-border rounded-xl p-4 flex items-center justify-between bg-subtle/20">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-lg bg-safe/10 flex items-center justify-center">
+                    <FileText className="w-5 h-5 text-safe" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-ink">{selectedFile.name}</p>
+                    <p className="text-xs text-muted mt-0.5">{selectedFile.size}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-ink">{selectedFile.name}</p>
-                  <p className="text-xs text-muted mt-0.5">{selectedFile.size}</p>
-                </div>
+                <button 
+                  onClick={clearFile}
+                  className="p-2 text-muted hover:text-over hover:bg-over/10 rounded-lg transition-colors"
+                  title="Remove file"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button 
-                onClick={clearFile}
-                className="p-2 text-muted hover:text-over hover:bg-over/10 rounded-lg transition-colors"
-                title="Remove file"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              {/* Preview */}
+              {filePreview.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Data Preview (First 3 rows)</p>
+                  <div className="overflow-x-auto border border-border rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead className="bg-subtle">
+                        <tr>
+                          {Object.keys(filePreview[0]).map(key => (
+                            <th key={key} className="px-3 py-2 text-left font-medium text-ink whitespace-nowrap">{key}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filePreview.map((row, i) => (
+                          <tr key={i} className="border-t border-border">
+                            {Object.values(row).map((val, j) => (
+                              <td key={j} className="px-3 py-2 text-muted whitespace-nowrap">{val}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </SectionCard>
@@ -104,26 +183,25 @@ export default function AdminDashboard() {
               <span className="text-sm text-muted">Records ingested</span>
               <span className="text-sm font-semibold text-ink">1,754</span>
             </div>
-            <div className="flex justify-between items-center py-2 border-b border-border/60">
+            <div className="flex justify-between items-center py-2 border-border/60">
               <span className="text-sm text-muted">Files processed</span>
-              <span className="text-sm font-semibold text-ink">5</span>
+              <span className="text-sm font-semibold text-ink">{logs.length}</span>
             </div>
-            <div className="flex justify-between items-center py-2 border-b border-border/60">
+            <div className="flex justify-between items-center py-2 border-border/60">
               <span className="text-sm text-muted">Last run</span>
-              <span className="text-sm font-medium text-ink">2025-06-15 09:32</span>
+              <span className="text-sm font-medium text-ink">{logs[0].time}</span>
             </div>
           </div>
           <button 
             className="btn-primary w-full mt-6 flex items-center justify-center gap-2 disabled:opacity-50"
-            disabled={!selectedFile}
-            onClick={() => {
-              if (selectedFile) {
-                alert(`Mock processing initiated for ${selectedFile.name}`);
-                clearFile();
-              }
-            }}
+            disabled={!selectedFile || isProcessing}
+            onClick={handleRunJob}
           >
-            <Play className="w-4 h-4" /> Run Cleaning Job
+            {isProcessing ? (
+              <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+            ) : (
+              <><Play className="w-4 h-4" /> Run Cleaning Job</>
+            )}
           </button>
         </SectionCard>
       </div>
@@ -131,9 +209,9 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Ingestion Log */}
         <SectionCard title="Ingestion Log">
-          <div className="overflow-x-auto -mx-6 px-6">
+          <div className="overflow-x-auto -mx-6 px-6 max-h-[400px] overflow-y-auto">
             <table className="w-full text-sm">
-              <thead>
+              <thead className="sticky top-0 bg-white z-10">
                 <tr className="text-left text-xs text-muted border-b border-border">
                   <th className="py-3 pr-4 font-medium">File</th>
                   <th className="py-3 px-4 font-medium">Status</th>
@@ -142,14 +220,8 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {[
-                  { file: "maharashtra_2025-26.csv", status: "Completed", records: 359, time: "2025-06-15 09:32" },
-                  { file: "maharashtra_2024-25.csv", status: "Completed", records: 355, time: "2024-11-20 14:12" },
-                  { file: "maharashtra_2023.csv", status: "Completed", records: 352, time: "2024-03-10 10:05" },
-                  { file: "maharashtra_2022.csv", status: "Completed", records: 348, time: "2023-08-22 16:30" },
-                  { file: "maharashtra_2020.csv", status: "Completed", records: 340, time: "2022-09-14 11:20" },
-                ].map((row, i) => (
-                  <tr key={i} className="border-b border-border/60">
+                {logs.map((row, i) => (
+                  <tr key={i} className="border-b border-border/60 animate-in fade-in">
                     <td className="py-3 pr-4 font-medium text-ink">{row.file}</td>
                     <td className="py-3 px-4">
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-safe">
