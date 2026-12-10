@@ -1,13 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Mic, Volume2 } from "lucide-react";
+import { Send, Mic, Volume2, Square, AlertCircle, Info } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "../components/PageHeader";
-import SourceReference from "../components/SourceReference";
-import {
-  getDistricts,
-  getDistrict,
-  getCategoryCounts,
-  getStateSummary,
-} from "../services/api";
+import { getDistricts, getCategoryCounts } from "../services/api";
 
 const suggested = [
   "What is the groundwater status of Pune district?",
@@ -17,21 +12,26 @@ const suggested = [
   "How much groundwater is available in a selected taluka?",
 ];
 
+// Browser support is known up front, so no state needs setting inside the effect
+const getSpeechRecognition = () =>
+  typeof window === "undefined"
+    ? null
+    : window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+// App language -> speech recognition language
+const LANG_MAP = { en: "en-IN", hi: "hi-IN", mr: "mr-IN" };
+
 function mockReply(question) {
   const q = question.toLowerCase();
   const districts = getDistricts();
-  const state = getStateSummary();
 
-  // 1. District specific query
   if (q.includes("pune") || q.includes("nashik") || q.includes("solapur")) {
-    // Extract district name from query
     const searchName = q.includes("pune")
       ? "pune"
       : q.includes("nashik")
         ? "nashik"
         : "solapur";
     const data = districts.find((d) => d.name.toLowerCase() === searchName);
-
     if (data) {
       return {
         answer: `${data.name} district is currently assessed as **${data.category}** based on the latest 2025-26 mock dataset.`,
@@ -40,12 +40,10 @@ function mockReply(question) {
           `Total Assessment Units: ${data.units}`,
           `Extractable Resource: ${data.extractable_bcm} BCM`,
         ],
-        explanation: `This district aggregate is derived from all talukas within ${data.name}. A stage of ${data.stage}% indicates the ratio of total extraction to total extractable resource.`,
+        explanation: `This district aggregate is derived from all talukas within ${data.name}.`,
       };
     }
   }
-
-  // 2. Over-exploited query
   if (q.includes("over-exploited") || q.includes("over exploited")) {
     const oeCount = getCategoryCounts()["Over-Exploited"];
     return {
@@ -53,14 +51,11 @@ function mockReply(question) {
       points: [
         "Solapur: Madha, Karmala",
         "Chhatrapati Sambhajinagar: Gangapur",
-        "Ahmednagar: Karjat 2, Jamkhed 2",
       ],
       explanation:
-        "Over-Exploited units have extraction exceeding 100% of their extractable resource. These are priority areas for recharge interventions.",
+        "Over-Exploited units have extraction exceeding 100% of their extractable resource.",
     };
   }
-
-  // 3. Stage of extraction query
   if (q.includes("stage")) {
     return {
       answer:
@@ -76,23 +71,32 @@ function mockReply(question) {
         "It indicates how intensively groundwater is being used relative to sustainable availability.",
     };
   }
-
-  // 4. Default fallback
   return {
     answer:
-      "This is a mock response from the HydroAssist prototype. A real answer would be grounded in CGWB assessment records for the selected unit.",
+      "This is a mock response. A real answer would be grounded in CGWB records.",
     points: ["Prototype mode — LLM not connected"],
     explanation:
-      "The production system will retrieve verified assessment data and only use the LLM to phrase the answer in simple language.",
+      "The production system will retrieve verified assessment data.",
   };
 }
 
 export default function Assistant() {
+  const { i18n } = useTranslation();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const scrollRef = useRef(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const [voiceSupported] = useState(() => Boolean(getSpeechRecognition()));
 
+  const scrollRef = useRef(null);
+  const recognitionRef = useRef(null);
+  // Text that was already in the box when the mic was pressed
+  const baseTextRef = useRef("");
+  // True when WE called abort(), so the resulting "aborted" error is ignored
+  const abortedByUsRef = useRef(false);
+
+  // Sync scroll
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
@@ -100,9 +104,93 @@ export default function Assistant() {
     });
   }, [messages, loading]);
 
+  // Speech recognition setup (re-created when the app language changes)
+  useEffect(() => {
+    const SR = getSpeechRecognition();
+    if (!SR) return;
+
+    const recognition = new SR();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.lang = LANG_MAP[(i18n.language || "en").slice(0, 2)] || "en-IN";
+
+    recognition.onstart = () => {
+      abortedByUsRef.current = false;
+      setIsListening(true);
+      setVoiceError("");
+    };
+
+    // Each event carries the WHOLE transcript so far, so rebuild the box
+    // from the original text + that transcript instead of appending.
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((r) => r[0].transcript)
+        .join(" ")
+        .trim();
+      const base = baseTextRef.current;
+      setInput(base ? `${base} ${transcript}` : transcript);
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === "aborted" && abortedByUsRef.current) {
+        abortedByUsRef.current = false;
+        setIsListening(false);
+        return;
+      }
+      const messages = {
+        aborted: "Voice was interrupted before any text came back. Try again.",
+        "not-allowed":
+          "Microphone permission denied. Allow it in the address bar.",
+        "service-not-allowed": "Speech service is blocked in this browser.",
+        "no-speech": "No speech heard. Check your microphone and try again.",
+        "audio-capture": "No microphone found.",
+        network:
+          "Voice needs an internet connection (or this browser blocks it).",
+      };
+      setVoiceError(messages[event.error] || `Voice error: ${event.error}`);
+      setIsListening(false);
+    };
+
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+
+    return () => {
+      recognition.onstart = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognition.abort();
+    };
+  }, [i18n.language]);
+
+  const toggleListening = () => {
+    const rec = recognitionRef.current;
+    if (!rec) return;
+    if (isListening) {
+      rec.stop();
+      return;
+    }
+    baseTextRef.current = input.trim();
+    setVoiceError("");
+    try {
+      rec.start();
+    } catch {
+      setVoiceError("Could not start the microphone. Try again.");
+    }
+  };
+
   const send = (text) => {
     const q = text ?? input;
     if (!q.trim()) return;
+
+    // Discard any pending speech result so it cannot refill the box after sending
+    if (isListening) {
+      abortedByUsRef.current = true;
+      recognitionRef.current?.abort();
+    }
+
     setMessages((m) => [...m, { role: "user", text: q }]);
     setInput("");
     setLoading(true);
@@ -150,9 +238,10 @@ export default function Assistant() {
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted mt-8">
-              Prototype mode — responses are clearly identified mocks.
-            </p>
+            <div className="flex items-center justify-center gap-2 mt-8 text-xs text-muted">
+              <Info className="w-3.5 h-3.5" />
+              <span>Voice input uses your browser's speech service.</span>
+            </div>
           </div>
         ) : (
           <div className="space-y-6 max-w-3xl mx-auto w-full">
@@ -175,7 +264,6 @@ export default function Assistant() {
                     <p className="mt-3 text-xs text-muted leading-relaxed">
                       {m.explanation}
                     </p>
-
                     <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between">
                       <details className="group">
                         <summary className="text-xs text-teal cursor-pointer font-medium hover:underline flex items-center gap-1">
@@ -185,7 +273,6 @@ export default function Assistant() {
                           CGWB / INGRES — 2025-26 (mock record)
                         </div>
                       </details>
-
                       <button
                         onClick={() => readAloud(m.answer)}
                         className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-teal transition-colors">
@@ -212,22 +299,56 @@ export default function Assistant() {
         )}
       </div>
 
-      <div className="flex-shrink-0 card p-2 flex items-center gap-2 shadow-sm">
+      {!voiceSupported && (
+        <div className="mb-2 px-4 py-2 bg-subtle border border-border rounded-lg flex items-center gap-2 text-sm text-muted">
+          <Info className="w-4 h-4 flex-shrink-0" />
+          <p>
+            Voice input needs Chrome or Edge. You can still type your question.
+          </p>
+        </div>
+      )}
+
+      {voiceError && (
+        <div className="mb-2 px-4 py-2 bg-over/10 border border-over/20 rounded-lg flex items-center gap-2 text-sm text-over">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          <p>{voiceError}</p>
+        </div>
+      )}
+
+      <div className="flex-shrink-0 card p-2 flex items-center gap-2 shadow-sm relative">
         <button
-          onClick={() =>
-            alert("Voice input is not yet implemented in this prototype.")
-          }
-          className="p-3 rounded-xl text-muted hover:bg-subtle hover:text-teal transition-colors"
-          aria-label="Voice input">
-          <Mic className="w-5 h-5" />
+          onClick={toggleListening}
+          disabled={!voiceSupported}
+          className={`p-3 rounded-xl transition-all flex items-center gap-2 ${
+            isListening
+              ? "bg-over/10 text-over animate-pulse"
+              : "text-muted hover:bg-subtle hover:text-teal disabled:opacity-50 disabled:cursor-not-allowed"
+          }`}
+          aria-label={isListening ? "Stop listening" : "Start voice input"}>
+          {isListening ? (
+            <Square className="w-5 h-5 fill-current" />
+          ) : (
+            <Mic className="w-5 h-5" />
+          )}
+          {isListening && (
+            <span className="text-xs font-semibold absolute -top-3 left-1/2 -translate-x-1/2 bg-white px-2 py-0.5 rounded-full border border-over/20 shadow-sm whitespace-nowrap">
+              Listening…
+            </span>
+          )}
         </button>
+
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Ask a groundwater question..."
+          placeholder={
+            isListening
+              ? "Listening… speak now"
+              : "Ask a groundwater question..."
+          }
           className="flex-1 h-10 bg-transparent text-sm focus:outline-none placeholder:text-muted/70"
         />
+
         <button
           onClick={() => send()}
           className="btn-primary flex items-center gap-2 px-6 rounded-xl"
