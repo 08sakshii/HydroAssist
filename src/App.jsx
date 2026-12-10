@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-
+import ErrorBoundary from "./components/ErrorBoundary";
 // Layout
 import ApplicationLayout from "./components/ApplicationLayout";
 
@@ -34,29 +34,31 @@ function ProtectedLayout() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Routes>
-        {/* Public Route */}
-        <Route path="/login" element={<Login />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <Routes>
+          {/* Public Route */}
+          <Route path="/login" element={<Login />} />
 
-        {/* Protected Routes */}
-        <Route element={<ProtectedLayout />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/assistant" element={<Assistant />} />
-          <Route path="/borewell" element={<BorewellAdvisor />} />
-          <Route path="/compare" element={<CompareDistricts />} />
-          <Route path="/trends" element={<Trends />} />
-          <Route path="/scenario" element={<ScenarioSimulator />} />
-          <Route path="/explorer" element={<DataExplorer />} />
+          {/* Protected Routes */}
+          <Route element={<ProtectedLayout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/assistant" element={<Assistant />} />
+            <Route path="/borewell" element={<BorewellAdvisor />} />
+            <Route path="/compare" element={<CompareDistricts />} />
+            <Route path="/trends" element={<Trends />} />
+            <Route path="/scenario" element={<ScenarioSimulator />} />
+            <Route path="/explorer" element={<DataExplorer />} />
 
-          {/* User & Admin Routes */}
-          <Route path="/workspace" element={<Workspace />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-        </Route>
+            {/* User & Admin Routes */}
+            <Route path="/workspace" element={<Workspace />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Route>
 
-        {/* Catch-all: redirect unknown paths to dashboard */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthProvider>
+          {/* Catch-all: redirect unknown paths to dashboard */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

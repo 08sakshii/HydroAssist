@@ -2,6 +2,12 @@ import { useState, useRef, useEffect } from "react";
 import { Send, Mic, Volume2 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import SourceReference from "../components/SourceReference";
+import {
+  getDistricts,
+  getDistrict,
+  getCategoryCounts,
+  getStateSummary,
+} from "../services/api";
 
 const suggested = [
   "What is the groundwater status of Pune district?",
@@ -13,32 +19,48 @@ const suggested = [
 
 function mockReply(question) {
   const q = question.toLowerCase();
-  if (q.includes("pune")) {
-    return {
-      answer:
-        "Pune district is assessed as **Semi-Critical** overall, with a stage of groundwater extraction of approximately 72.1%.",
-      points: [
-        "Assessed category: Semi-Critical",
-        "Stage of extraction: 72.1%",
-        "Assessment units: 14",
-      ],
-      explanation:
-        "A Semi-Critical classification means extraction is between 70% and 90% of extractable resource. Water availability is under moderate pressure.",
-    };
+  const districts = getDistricts();
+  const state = getStateSummary();
+
+  // 1. District specific query
+  if (q.includes("pune") || q.includes("nashik") || q.includes("solapur")) {
+    // Extract district name from query
+    const searchName = q.includes("pune")
+      ? "pune"
+      : q.includes("nashik")
+        ? "nashik"
+        : "solapur";
+    const data = districts.find((d) => d.name.toLowerCase() === searchName);
+
+    if (data) {
+      return {
+        answer: `${data.name} district is currently assessed as **${data.category}** based on the latest 2025-26 mock dataset.`,
+        points: [
+          `Aggregate Stage of Extraction: ${data.stage}%`,
+          `Total Assessment Units: ${data.units}`,
+          `Extractable Resource: ${data.extractable_bcm} BCM`,
+        ],
+        explanation: `This district aggregate is derived from all talukas within ${data.name}. A stage of ${data.stage}% indicates the ratio of total extraction to total extractable resource.`,
+      };
+    }
   }
+
+  // 2. Over-exploited query
   if (q.includes("over-exploited") || q.includes("over exploited")) {
+    const oeCount = getCategoryCounts()["Over-Exploited"];
     return {
-      answer:
-        "Several talukas in Solapur, Chhatrapati Sambhajinagar and Nashik are currently Over-Exploited in the mock dataset.",
+      answer: `There are currently **${oeCount} Over-Exploited assessment units** in Maharashtra according to the mock dataset.`,
       points: [
         "Solapur: Madha, Karmala",
         "Chhatrapati Sambhajinagar: Gangapur",
-        "Nashik: Niphad (Critical)",
+        "Ahmednagar: Karjat 2, Jamkhed 2",
       ],
       explanation:
-        "Over-Exploited units have extraction exceeding 100% of extractable resource. These are priority areas for recharge interventions.",
+        "Over-Exploited units have extraction exceeding 100% of their extractable resource. These are priority areas for recharge interventions.",
     };
   }
+
+  // 3. Stage of extraction query
   if (q.includes("stage")) {
     return {
       answer:
@@ -54,6 +76,8 @@ function mockReply(question) {
         "It indicates how intensively groundwater is being used relative to sustainable availability.",
     };
   }
+
+  // 4. Default fallback
   return {
     answer:
       "This is a mock response from the HydroAssist prototype. A real answer would be grounded in CGWB assessment records for the selected unit.",
@@ -95,7 +119,6 @@ export default function Assistant() {
     }
   };
 
-  // This layout uses flex-1 to fill all remaining vertical space on the screen
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)] w-full">
       <div className="flex-shrink-0">
@@ -105,7 +128,6 @@ export default function Assistant() {
         />
       </div>
 
-      {/* Chat Messages Area - Fills remaining space and scrolls */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto card p-4 sm:p-6 mb-4 flex flex-col">
@@ -160,7 +182,7 @@ export default function Assistant() {
                           Data source
                         </summary>
                         <div className="mt-2 text-xs text-muted">
-                          CGWB / INGRES — 2024-25 (mock record)
+                          CGWB / INGRES — 2025-26 (mock record)
                         </div>
                       </details>
 
@@ -190,7 +212,6 @@ export default function Assistant() {
         )}
       </div>
 
-      {/* Input Area - Fixed at bottom of the flex container */}
       <div className="flex-shrink-0 card p-2 flex items-center gap-2 shadow-sm">
         <button
           onClick={() =>

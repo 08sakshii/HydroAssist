@@ -4,11 +4,29 @@ import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
 import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
-import { districts, assessmentYear } from "../data/mockData";
+import { assessmentYear } from "../data/mockData";
+import { getDistricts, getUnits } from "../services/api";
 
 export default function BorewellAdvisor() {
-  const [districtId, setDistrictId] = useState(districts[0].id);
-  const selected = districts.find((d) => d.id === districtId);
+  const districts = getDistricts();
+  const [districtName, setDistrictName] = useState(districts[0]?.name || "");
+
+  // Fetch units for the selected district
+  const districtUnits = getUnits({ district: districtName });
+  const [unitId, setUnitId] = useState(districtUnits[0]?.id || "");
+
+  // Find selected objects
+  const selectedDistrict = districts.find((d) => d.name === districtName);
+  const selectedUnit =
+    districtUnits.find((u) => u.id === unitId) || districtUnits[0];
+
+  // When district changes, reset the unit selection to the first unit of the new district
+  const handleDistrictChange = (e) => {
+    const newDistrict = e.target.value;
+    setDistrictName(newDistrict);
+    const newUnits = getUnits({ district: newDistrict });
+    setUnitId(newUnits[0]?.id || "");
+  };
 
   const guidance = {
     Safe: "Regional groundwater availability appears relatively comfortable. Standard practices apply, but site-level assessment is still recommended.",
@@ -39,19 +57,26 @@ export default function BorewellAdvisor() {
         <SectionCard title="Select Region" className="lg:col-span-1">
           <label className="label-sm">District</label>
           <select
-            value={districtId}
-            onChange={(e) => setDistrictId(e.target.value)}
+            value={districtName}
+            onChange={handleDistrictChange}
             className="input-base mb-4">
             {districts.map((d) => (
-              <option key={d.id} value={d.id}>
+              <option key={d.name} value={d.name}>
                 {d.name}
               </option>
             ))}
           </select>
 
           <label className="label-sm">Assessment Unit</label>
-          <select className="input-base">
-            <option>Representative unit</option>
+          <select
+            value={selectedUnit?.id || ""}
+            onChange={(e) => setUnitId(e.target.value)}
+            className="input-base mb-4">
+            {districtUnits.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
           </select>
 
           <SourceReference
@@ -60,38 +85,55 @@ export default function BorewellAdvisor() {
         </SectionCard>
 
         <SectionCard title="Regional Guidance" className="lg:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-ink">{selected.name}</h3>
-            <CategoryBadge category={selected.category} />
-          </div>
-
-          <dl className="grid grid-cols-2 gap-4 mb-4">
-            <div className="p-3 rounded-xl bg-subtle">
-              <dt className="text-xs text-muted">Stage of Extraction</dt>
-              <dd className="text-lg font-semibold text-ink mt-1">
-                {selected.stage}%
-              </dd>
+          {!selectedUnit ? (
+            <div className="text-center py-10 text-muted text-sm">
+              No unit selected.
             </div>
-            <div className="p-3 rounded-xl bg-subtle">
-              <dt className="text-xs text-muted">Assessment Units</dt>
-              <dd className="text-lg font-semibold text-ink mt-1">
-                {selected.units}
-              </dd>
-            </div>
-          </dl>
+          ) : (
+            <>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-ink">
+                    {selectedUnit.name}
+                  </h3>
+                  <p className="text-sm text-muted">
+                    {selectedUnit.district} District
+                  </p>
+                </div>
+                <CategoryBadge category={selectedUnit.category} />
+              </div>
 
-          <div className="rounded-xl border border-border p-4">
-            <p className="text-xs font-medium text-muted mb-1">Verdict</p>
-            <p className="text-sm text-ink">{guidance[selected.category]}</p>
-          </div>
+              <dl className="grid grid-cols-2 gap-4 mb-4">
+                <div className="p-3 rounded-xl bg-subtle">
+                  <dt className="text-xs text-muted">Stage of Extraction</dt>
+                  <dd className="text-lg font-semibold text-ink mt-1">
+                    {selectedUnit.stage_pct}%
+                  </dd>
+                </div>
+                <div className="p-3 rounded-xl bg-subtle">
+                  <dt className="text-xs text-muted">Extractable Resource</dt>
+                  <dd className="text-lg font-semibold text-ink mt-1">
+                    {(selectedUnit.extractable_ham / 100000).toFixed(2)} BCM
+                  </dd>
+                </div>
+              </dl>
 
-          <p className="text-xs text-muted mt-4">
-            Limitations: this guidance reflects district/assessment-unit
-            averages and does not account for local geology, depth to water,
-            water quality, or site-specific drilling conditions. Verify all
-            information with a licensed hydrogeologist or the relevant state
-            groundwater authority before any drilling decision.
-          </p>
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-xs font-medium text-muted mb-1">Verdict</p>
+                <p className="text-sm text-ink">
+                  {guidance[selectedUnit.category]}
+                </p>
+              </div>
+
+              <p className="text-xs text-muted mt-4">
+                Limitations: this guidance reflects assessment-unit averages and
+                does not account for local geology, depth to water, water
+                quality, or site-specific drilling conditions. Verify all
+                information with a licensed hydrogeologist or the relevant state
+                groundwater authority before any drilling decision.
+              </p>
+            </>
+          )}
         </SectionCard>
       </div>
     </>

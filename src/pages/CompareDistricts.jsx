@@ -3,25 +3,35 @@ import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
 import SourceReference from "../components/SourceReference";
-import { districts, assessmentYear } from "../data/mockData";
+import { assessmentYear } from "../data/mockData";
+import { getDistricts } from "../services/api";
 
 export default function CompareDistricts() {
-  const [idA, setIdA] = useState(districts[0].id);
-  const [idB, setIdB] = useState(districts[1].id);
+  const districts = getDistricts();
+
+  const [idA, setIdA] = useState(districts[0]?.id || "");
+  const [idB, setIdB] = useState(districts[1]?.id || "");
 
   const a = districts.find((d) => d.id === idA);
   const b = districts.find((d) => d.id === idB);
 
+  if (!a || !b) return <div>Loading...</div>;
+
   const metrics = [
-    { label: "Category", render: (d) => <CategoryBadge category={d.category} /> },
+    {
+      label: "Category",
+      render: (d) => <CategoryBadge category={d.category} />,
+    },
     { label: "Stage of Extraction", render: (d) => `${d.stage}%` },
-    { label: "Extraction", render: (d) => `${d.extraction} BCM` },
-    { label: "Recharge", render: (d) => `${d.recharge} BCM` },
+    {
+      label: "Extractable Resource",
+      render: (d) => `${d.extractable_bcm} BCM`,
+    },
+    { label: "Total Extraction", render: (d) => `${d.extraction_bcm} BCM` },
     { label: "Assessment Units", render: (d) => d.units },
   ];
 
-  const difference =
-    Math.round((a.stage - b.stage) * 10) / 10;
+  const difference = Math.round((a.stage - b.stage) * 10) / 10;
 
   return (
     <>
@@ -37,8 +47,7 @@ export default function CompareDistricts() {
             <select
               value={idA}
               onChange={(e) => setIdA(e.target.value)}
-              className="input-base"
-            >
+              className="input-base">
               {districts.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -51,8 +60,7 @@ export default function CompareDistricts() {
             <select
               value={idB}
               onChange={(e) => setIdB(e.target.value)}
-              className="input-base"
-            >
+              className="input-base">
               {districts.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -77,14 +85,20 @@ export default function CompareDistricts() {
               {metrics.map((m) => (
                 <tr key={m.label} className="border-b border-border/60">
                   <td className="py-3 pr-4 text-muted">{m.label}</td>
-                  <td className="py-3 px-4 font-medium text-ink">{m.render(a)}</td>
-                  <td className="py-3 pl-4 font-medium text-ink">{m.render(b)}</td>
+                  <td className="py-3 px-4 font-medium text-ink">
+                    {m.render(a)}
+                  </td>
+                  <td className="py-3 pl-4 font-medium text-ink">
+                    {m.render(b)}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <SourceReference text={`CGWB / INGRES — ${assessmentYear} (mock values)`} />
+        <SourceReference
+          text={`CGWB / INGRES — ${assessmentYear} (mock values)`}
+        />
       </SectionCard>
 
       <SectionCard title="Key Differences" className="mb-6">
@@ -105,14 +119,16 @@ export default function CompareDistricts() {
       <div className="flex flex-wrap gap-2">
         <button
           className="btn-secondary"
-          onClick={() => alert("CSV export is not implemented in this prototype.")}
-        >
+          onClick={() =>
+            alert("CSV export is not implemented in this prototype.")
+          }>
           Export CSV
         </button>
         <button
           className="btn-secondary"
-          onClick={() => alert("PDF export is not implemented in this prototype.")}
-        >
+          onClick={() =>
+            alert("PDF export is not implemented in this prototype.")
+          }>
           Export PDF
         </button>
       </div>

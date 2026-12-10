@@ -3,7 +3,8 @@ import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
-import { districts, assessmentYear } from "../data/mockData";
+import { assessmentYear } from "../data/mockData";
+import { getDistricts, getDistrict } from "../services/api";
 
 // Helper to determine category based on stage percentage
 const getCategory = (stage) => {
@@ -13,28 +14,32 @@ const getCategory = (stage) => {
   return "Over-Exploited";
 };
 
-// Helper to get the color for the gauge and bars
 const getCategoryColor = (stage) => {
-  if (stage <= 70) return "#10B981"; // Safe
-  if (stage <= 90) return "#F59E0B"; // Semi-Critical
-  if (stage <= 100) return "#EA580C"; // Critical
-  return "#DC2626"; // Over-Exploited
+  if (stage <= 70) return "#10B981";
+  if (stage <= 90) return "#F59E0B";
+  if (stage <= 100) return "#EA580C";
+  return "#DC2626";
 };
 
 export default function ScenarioSimulator() {
-  const [districtId, setDistrictId] = useState(districts[0].id);
+  const districts = getDistricts();
+  const [districtId, setDistrictId] = useState(districts[0]?.id || "");
   const [extractionAdj, setExtractionAdj] = useState(0);
   const [rechargeAdj, setRechargeAdj] = useState(0);
 
-  const base = districts.find((d) => d.id === districtId);
+  const base = getDistrict(districtId);
 
-  // Calculate scenario values
   const scenario = useMemo(() => {
-    const extraction = base.extraction * (1 + extractionAdj / 100);
-    const recharge = base.recharge * (1 + rechargeAdj / 100);
-    
-    // Use baseline natural discharge (assume it stays constant for simplicity)
-    const naturalDischarge = base.recharge - (base.extraction / (base.stage / 100)); 
+    if (!base) return {};
+
+    // Values in BCM
+    const extraction = base.extraction_bcm * (1 + extractionAdj / 100);
+    const recharge = base.recharge_bcm * (1 + rechargeAdj / 100);
+
+    // We use the district's aggregate discharge ratio
+    const dischargeRatio =
+      (base.recharge_bcm - base.extractable_bcm) / base.recharge_bcm;
+    const naturalDischarge = recharge * dischargeRatio;
     const extractable = Math.max(recharge - naturalDischarge, 0.01);
     const stage = (extraction / extractable) * 100;
 
@@ -47,16 +52,18 @@ export default function ScenarioSimulator() {
     };
   }, [base, extractionAdj, rechargeAdj]);
 
-  // Gauge calculations (semi-circle)
+  if (!base) return <div>Loading...</div>;
+
   const radius = 80;
   const circumference = Math.PI * radius;
-  // Cap stage at 150 for gauge visual representation
-  const clampedStage = Math.min(scenario.stage, 150); 
+  const clampedStage = Math.min(scenario.stage, 150);
   const strokeDashoffset = circumference - (clampedStage / 150) * circumference;
   const gaugeColor = getCategoryColor(scenario.stage);
-  
-  const baseCategory = base.category;
+
   const simCategory = getCategory(scenario.stage);
+  const maxBar =
+    Math.max(scenario.recharge, scenario.extraction, scenario.extractable) *
+    1.2;
 
   return (
     <>
@@ -72,14 +79,12 @@ export default function ScenarioSimulator() {
       </Disclaimer>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-        {/* Inputs */}
         <SectionCard title="Inputs" className="lg:col-span-1">
-          <label className="label-sm">Assessment Unit (District)</label>
+          <label className="label-sm">District</label>
           <select
             value={districtId}
             onChange={(e) => setDistrictId(e.target.value)}
-            className="input-base mb-6"
-          >
+            className="input-base mb-6">
             {districts.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -90,8 +95,10 @@ export default function ScenarioSimulator() {
           <div className="mb-6">
             <div className="flex justify-between items-end mb-2">
               <label className="label-sm mb-0">Extraction Change</label>
-              <span className={`text-sm font-bold ${extractionAdj > 0 ? "text-over" : extractionAdj < 0 ? "text-safe" : "text-muted"}`}>
-                {extractionAdj > 0 ? "+" : ""}{extractionAdj}%
+              <span
+                className={`text-sm font-bold ${extractionAdj > 0 ? "text-over" : extractionAdj < 0 ? "text-safe" : "text-muted"}`}>
+                {extractionAdj > 0 ? "+" : ""}
+                {extractionAdj}%
               </span>
             </div>
             <input
@@ -108,8 +115,10 @@ export default function ScenarioSimulator() {
           <div>
             <div className="flex justify-between items-end mb-2">
               <label className="label-sm mb-0">Recharge Change</label>
-              <span className={`text-sm font-bold ${rechargeAdj > 0 ? "text-safe" : rechargeAdj < 0 ? "text-over" : "text-muted"}`}>
-                {rechargeAdj > 0 ? "+" : ""}{rechargeAdj}%
+              <span
+                className={`text-sm font-bold ${rechargeAdj > 0 ? "text-safe" : rechargeAdj < 0 ? "text-over" : "text-muted"}`}>
+                {rechargeAdj > 0 ? "+" : ""}
+                {rechargeAdj}%
               </span>
             </div>
             <input
@@ -124,13 +133,11 @@ export default function ScenarioSimulator() {
           </div>
         </SectionCard>
 
-        {/* Visualizer (Gauge + Badge) */}
-        <SectionCard title="Simulated Status" className="lg:col-span-2 relative overflow-hidden flex flex-col items-center justify-center">
-          
-          {/* Animated Gauge */}
+        <SectionCard
+          title="Simulated Status"
+          className="lg:col-span-2 relative overflow-hidden flex flex-col items-center justify-center">
           <div className="relative w-64 h-32 flex justify-center items-end mt-4">
             <svg className="w-full h-full" viewBox="0 0 200 100">
-              {/* Background Arc */}
               <path
                 d="M 20 90 A 80 80 0 0 1 180 90"
                 fill="none"
@@ -138,7 +145,6 @@ export default function ScenarioSimulator() {
                 strokeWidth="16"
                 strokeLinecap="round"
               />
-              {/* Animated Value Arc */}
               <path
                 d="M 20 90 A 80 80 0 0 1 180 90"
                 fill="none"
@@ -154,101 +160,108 @@ export default function ScenarioSimulator() {
               <span className="text-4xl font-bold text-ink transition-all duration-500">
                 {scenario.stage}%
               </span>
-              <p className="text-xs font-medium text-muted mt-1 uppercase tracking-wider">Stage of Extraction</p>
+              <p className="text-xs font-medium text-muted mt-1 uppercase tracking-wider">
+                Stage of Extraction
+              </p>
             </div>
           </div>
-
           <div className="mt-6 flex items-center justify-center gap-4 bg-subtle/50 px-6 py-3 rounded-xl border border-border">
             <div className="text-center">
               <p className="text-xs text-muted mb-1">Baseline</p>
-              <span className="text-sm font-medium text-ink">{baseCategory}</span>
+              <span className="text-sm font-medium text-ink">
+                {base.category}
+              </span>
             </div>
             <div className="text-muted font-bold">→</div>
             <div className="text-center">
               <p className="text-xs text-muted mb-1">Simulated</p>
-              <span className="text-sm font-bold" style={{ color: gaugeColor }}>{simCategory}</span>
+              <span className="text-sm font-bold" style={{ color: gaugeColor }}>
+                {simCategory}
+              </span>
             </div>
           </div>
         </SectionCard>
       </div>
 
-      {/* Water Balance Bars */}
       <SectionCard title="Water Balance (BCM)" className="mt-6">
         <div className="space-y-6">
-          {/* Recharge */}
           <div>
             <div className="flex justify-between text-sm mb-2">
               <span className="font-medium text-ink">Recharge</span>
               <span className="text-muted">
-                {base.recharge} → <strong className="text-ink transition-all">{scenario.recharge}</strong>
+                {base.recharge_bcm} →{" "}
+                <strong className="text-ink">{scenario.recharge}</strong>
               </span>
             </div>
             <div className="h-3 w-full bg-border rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-cyan transition-all duration-500 ease-out" 
-                style={{ width: `${(scenario.recharge / 4) * 100}%` }} // Max scale approx 4 BCM
+              <div
+                className="h-full bg-cyan transition-all duration-500 ease-out"
+                style={{ width: `${(scenario.recharge / maxBar) * 100}%` }}
               />
             </div>
           </div>
 
-          {/* Natural Discharge */}
           <div>
             <div className="flex justify-between text-sm mb-2">
               <span className="font-medium text-ink">Natural Discharges</span>
               <span className="text-muted">
-                {base.recharge - (base.extraction / (base.stage / 100))} → <strong className="text-ink">{scenario.naturalDischarge}</strong>
+                {base.recharge_bcm - base.extractable_bcm} →{" "}
+                <strong className="text-ink">
+                  {scenario.naturalDischarge.toFixed(2)}
+                </strong>
               </span>
             </div>
             <div className="h-3 w-full bg-border rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-saline transition-all duration-500 ease-out" 
-                style={{ width: `${(scenario.naturalDischarge / 4) * 100}%` }}
+              <div
+                className="h-full bg-saline transition-all duration-500 ease-out"
+                style={{
+                  width: `${(scenario.naturalDischarge / maxBar) * 100}%`,
+                }}
               />
             </div>
           </div>
 
-          {/* Extractable Resource */}
           <div>
             <div className="flex justify-between text-sm mb-2">
               <span className="font-medium text-ink">Extractable Resource</span>
               <span className="text-muted">
-                {Math.round((base.recharge - (base.extraction / (base.stage / 100))) * 100) / 100} → <strong className="text-ink">{scenario.extractable}</strong>
+                {base.extractable_bcm} →{" "}
+                <strong className="text-ink">{scenario.extractable}</strong>
               </span>
             </div>
             <div className="h-3 w-full bg-border rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-safe transition-all duration-500 ease-out" 
-                style={{ width: `${(scenario.extractable / 4) * 100}%` }}
+              <div
+                className="h-full bg-safe transition-all duration-500 ease-out"
+                style={{ width: `${(scenario.extractable / maxBar) * 100}%` }}
               />
             </div>
           </div>
 
-          {/* Extraction */}
           <div>
             <div className="flex justify-between text-sm mb-2">
               <span className="font-medium text-ink">Total Extraction</span>
               <span className="text-muted">
-                {base.extraction} → <strong className="text-ink">{scenario.extraction}</strong>
+                {base.extraction_bcm} →{" "}
+                <strong className="text-ink">{scenario.extraction}</strong>
               </span>
             </div>
             <div className="h-3 w-full bg-border rounded-full overflow-hidden">
-              <div 
-                className="h-full transition-all duration-500 ease-out" 
-                style={{ 
-                  width: `${(scenario.extraction / 4) * 100}%`,
-                  backgroundColor: scenario.extraction > scenario.extractable ? "#DC2626" : "#007F86"
+              <div
+                className="h-full transition-all duration-500 ease-out"
+                style={{
+                  width: `${(scenario.extraction / maxBar) * 100}%`,
+                  backgroundColor:
+                    scenario.extraction > scenario.extractable
+                      ? "#DC2626"
+                      : "#007F86",
                 }}
               />
             </div>
           </div>
         </div>
-
-        <div className="mt-6 p-4 rounded-xl bg-subtle">
-          <p className="text-xs text-muted">
-            <strong className="text-ink">Formulas used:</strong> Extractable = Recharge − Natural Discharges. Stage of Extraction = (Extraction ÷ Extractable Resource) × 100.
-          </p>
-          <SourceReference text={`Baseline: CGWB / INGRES — ${assessmentYear} (mock).`} />
-        </div>
+        <SourceReference
+          text={`Baseline: CGWB / INGRES — ${assessmentYear}.`}
+        />
       </SectionCard>
     </>
   );
