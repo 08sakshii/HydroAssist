@@ -1,0 +1,46 @@
+[
+  {
+    "year": "2020-21",
+    "stage_pct": 52.99,
+    "total_extraction_bcm": 16.50,
+    "total_extractable_bcm": 31.15,
+    "recharge_bcm": 33.03,
+    "safe_units": 270,
+    "semi_critical_units": 50,
+    "critical_units": 18,
+    "over_exploited_units": 17
+  },
+  {
+    "year": "2022-23",
+    "stage_pct": 54.68,
+    "total_extraction_bcm": 16.65,
+    "total_extractable_bcm": 30.45,
+    "recharge_bcm": 32.28,
+    "safe_units": 280,
+    "semi_critical_units": 45,
+    "critical_units": 15,
+    "over_exploited_units": 15
+  },
+  {
+    "year": "2024-25",
+    "stage_pct": 54.99,
+    "total_extraction_bcm": 16.63,
+    "total_extractable_bcm": 30.25,
+    "recharge_bcm": 32.01,
+    "safe_units": 295,
+    "semi_critical_units": 40,
+    "critical_units": 10,
+    "over_exploited_units": 10
+  },
+  {
+    "year": "2025-26",
+    "stage_pct": 51.79,
+    "total_extraction_bcm": 16.57,
+    "total_extractable_bcm": 31.99,
+    "recharge_bcm": 33.89,
+    "safe_units": 308,
+    "semi_critical_units": 35,
+    "critical_units": 4,
+    "over_exploited_units": 7
+  }
+]
