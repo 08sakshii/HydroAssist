@@ -5,6 +5,7 @@ import CategoryBadge from "../components/CategoryBadge";
 import SourceReference from "../components/SourceReference";
 import { assessmentYear } from "../data/mockData";
 import { getDistricts } from "../services/api";
+import { exportToCSV } from "../utils/exportUtils"; // <-- Import utility
 
 export default function CompareDistricts() {
   const districts = getDistricts();
@@ -32,6 +33,30 @@ export default function CompareDistricts() {
   ];
 
   const difference = Math.round((a.stage - b.stage) * 10) / 10;
+
+  const handleExport = () => {
+    const exportData = [
+      { Metric: "District", [a.name]: a.name, [b.name]: b.name },
+      { Metric: "Category", [a.name]: a.category, [b.name]: b.category },
+      {
+        Metric: "Stage of Extraction",
+        [a.name]: `${a.stage}%`,
+        [b.name]: `${b.stage}%`,
+      },
+      {
+        Metric: "Extractable Resource",
+        [a.name]: `${a.extractable_bcm} BCM`,
+        [b.name]: `${b.extractable_bcm} BCM`,
+      },
+      {
+        Metric: "Total Extraction",
+        [a.name]: `${a.extraction_bcm} BCM`,
+        [b.name]: `${b.extraction_bcm} BCM`,
+      },
+      { Metric: "Assessment Units", [a.name]: a.units, [b.name]: b.units },
+    ];
+    exportToCSV(exportData, `comparison_${a.name}_vs_${b.name}`);
+  };
 
   return (
     <>
@@ -117,11 +142,7 @@ export default function CompareDistricts() {
       </SectionCard>
 
       <div className="flex flex-wrap gap-2">
-        <button
-          className="btn-secondary"
-          onClick={() =>
-            alert("CSV export is not implemented in this prototype.")
-          }>
+        <button onClick={handleExport} className="btn-secondary">
           Export CSV
         </button>
         <button
