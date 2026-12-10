@@ -1,12 +1,14 @@
 import { useState, useMemo } from "react";
+import { HelpCircle } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
+import GlossaryTerm from "../components/GlossaryTerm";
+import ExplainModal from "../components/ExplainModal";
 import { assessmentYear } from "../data/mockData";
 import { getDistricts, getDistrict } from "../services/api";
 
-// Helper to determine category based on stage percentage
 const getCategory = (stage) => {
   if (stage <= 70) return "Safe";
   if (stage <= 90) return "Semi-Critical";
@@ -26,17 +28,16 @@ export default function ScenarioSimulator() {
   const [districtId, setDistrictId] = useState(districts[0]?.id || "");
   const [extractionAdj, setExtractionAdj] = useState(0);
   const [rechargeAdj, setRechargeAdj] = useState(0);
+  const [explainTerm, setExplainTerm] = useState(null);
 
   const base = getDistrict(districtId);
 
   const scenario = useMemo(() => {
     if (!base) return {};
 
-    // Values in BCM
     const extraction = base.extraction_bcm * (1 + extractionAdj / 100);
     const recharge = base.recharge_bcm * (1 + rechargeAdj / 100);
 
-    // We use the district's aggregate discharge ratio
     const dischargeRatio =
       (base.recharge_bcm - base.extractable_bcm) / base.recharge_bcm;
     const naturalDischarge = recharge * dischargeRatio;
@@ -136,6 +137,12 @@ export default function ScenarioSimulator() {
         <SectionCard
           title="Simulated Status"
           className="lg:col-span-2 relative overflow-hidden flex flex-col items-center justify-center">
+          <button
+            onClick={() => setExplainTerm("Stage of Extraction")}
+            className="absolute top-4 right-4 text-xs font-medium text-teal flex items-center gap-1 hover:underline bg-white/80 px-2 py-1 rounded">
+            <HelpCircle className="w-3.5 h-3.5" /> Explain simply
+          </button>
+
           <div className="relative w-64 h-32 flex justify-center items-end mt-4">
             <svg className="w-full h-full" viewBox="0 0 200 100">
               <path
@@ -187,7 +194,9 @@ export default function ScenarioSimulator() {
         <div className="space-y-6">
           <div>
             <div className="flex justify-between text-sm mb-2">
-              <span className="font-medium text-ink">Recharge</span>
+              <span className="font-medium text-ink">
+                <GlossaryTerm term="Recharge">Recharge</GlossaryTerm>
+              </span>
               <span className="text-muted">
                 {base.recharge_bcm} →{" "}
                 <strong className="text-ink">{scenario.recharge}</strong>
@@ -203,7 +212,11 @@ export default function ScenarioSimulator() {
 
           <div>
             <div className="flex justify-between text-sm mb-2">
-              <span className="font-medium text-ink">Natural Discharges</span>
+              <span className="font-medium text-ink">
+                <GlossaryTerm term="Natural Discharges">
+                  Natural Discharges
+                </GlossaryTerm>
+              </span>
               <span className="text-muted">
                 {base.recharge_bcm - base.extractable_bcm} →{" "}
                 <strong className="text-ink">
@@ -223,7 +236,11 @@ export default function ScenarioSimulator() {
 
           <div>
             <div className="flex justify-between text-sm mb-2">
-              <span className="font-medium text-ink">Extractable Resource</span>
+              <span className="font-medium text-ink">
+                <GlossaryTerm term="Extractable Resource">
+                  Extractable Resource
+                </GlossaryTerm>
+              </span>
               <span className="text-muted">
                 {base.extractable_bcm} →{" "}
                 <strong className="text-ink">{scenario.extractable}</strong>
@@ -239,7 +256,11 @@ export default function ScenarioSimulator() {
 
           <div>
             <div className="flex justify-between text-sm mb-2">
-              <span className="font-medium text-ink">Total Extraction</span>
+              <span className="font-medium text-ink">
+                <GlossaryTerm term="Total Extraction">
+                  Total Extraction
+                </GlossaryTerm>
+              </span>
               <span className="text-muted">
                 {base.extraction_bcm} →{" "}
                 <strong className="text-ink">{scenario.extraction}</strong>
@@ -263,6 +284,10 @@ export default function ScenarioSimulator() {
           text={`Baseline: CGWB / INGRES — ${assessmentYear}.`}
         />
       </SectionCard>
+
+      {explainTerm && (
+        <ExplainModal term={explainTerm} onClose={() => setExplainTerm(null)} />
+      )}
     </>
   );
 }

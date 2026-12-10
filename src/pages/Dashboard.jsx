@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, HelpCircle } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import KPIStatCard from "../components/KPIStatCard";
 import SectionCard from "../components/SectionCard";
@@ -8,8 +8,11 @@ import CategoryBadge from "../components/CategoryBadge";
 import SourceReference from "../components/SourceReference";
 import MapVisualizer from "../components/MapVisualizer";
 import UnitDetailView from "../components/UnitDetailView";
+import GlossaryTerm from "../components/GlossaryTerm";
+import ExplainModal from "../components/ExplainModal";
 import { assessmentYear } from "../data/mockData";
 import {
+  getDistricts,
   getDistrict,
   getUnits,
   getStateSummary,
@@ -17,45 +20,28 @@ import {
   getFocusUnits,
 } from "../services/api";
 
-// Static class names so Tailwind can see them (dynamic `bg-${x}` gets purged)
-const dotColor = {
-  Safe: "bg-safe",
-  "Semi-Critical": "bg-semcritical",
-  Critical: "bg-critical",
-  "Over-Exploited": "bg-over",
-  Saline: "bg-saline",
-};
-
 export default function Dashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedDistrictId = searchParams.get("district");
 
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [hoveredDistrict, setHoveredDistrict] = useState(null);
+  const [explainTerm, setExplainTerm] = useState(null);
 
-  // Data fetching (memoised so map hovering doesn't recompute everything)
-  const stateSummary = useMemo(() => getStateSummary(), []);
-  const categoryCounts = useMemo(() => getCategoryCounts(), []);
-  const focusUnits = useMemo(() => getFocusUnits(), []);
+  const districts = getDistricts();
+  const stateSummary = getStateSummary();
+  const categoryCounts = getCategoryCounts();
+  const focusUnits = getFocusUnits();
 
-  const selectedDistrict = useMemo(
-    () => (selectedDistrictId ? getDistrict(selectedDistrictId) : null),
-    [selectedDistrictId],
-  );
+  const selectedDistrict = selectedDistrictId
+    ? getDistrict(selectedDistrictId)
+    : null;
+  const districtUnits = selectedDistrictId
+    ? getUnits({ district: selectedDistrict?.name })
+    : [];
 
-  const districtUnits = useMemo(
-    () =>
-      selectedDistrict ? getUnits({ district: selectedDistrict.name }) : [],
-    [selectedDistrict],
-  );
+  const displayDistrict = selectedDistrict || hoveredDistrict;
 
-  // Hover previews a district; when the mouse leaves, the clicked one returns
-  const displayDistrict = hoveredDistrict || selectedDistrict;
-  const isPreview =
-    Boolean(hoveredDistrict) && hoveredDistrict.id !== selectedDistrict?.id;
-
-  // KPI Configuration
-  const pct = (n) => ((n / stateSummary.total_units) * 100).toFixed(1);
   const kpis = [
     {
       label: "Total Assessment Units",
@@ -65,30 +51,29 @@ export default function Dashboard() {
     {
       label: "Safe",
       value: categoryCounts.Safe.toLocaleString(),
-      note: `${pct(categoryCounts.Safe)}% of total`,
+      note: `${((categoryCounts.Safe / stateSummary.total_units) * 100).toFixed(1)}% of total`,
       tone: "safe",
     },
     {
       label: "Semi-Critical",
       value: categoryCounts["Semi-Critical"].toLocaleString(),
-      note: `${pct(categoryCounts["Semi-Critical"])}% of total`,
+      note: `${((categoryCounts["Semi-Critical"] / stateSummary.total_units) * 100).toFixed(1)}% of total`,
       tone: "semcritical",
     },
     {
       label: "Critical",
       value: categoryCounts.Critical.toLocaleString(),
-      note: `${pct(categoryCounts.Critical)}% of total`,
+      note: `${((categoryCounts.Critical / stateSummary.total_units) * 100).toFixed(1)}% of total`,
       tone: "critical",
     },
     {
       label: "Over-Exploited",
       value: categoryCounts["Over-Exploited"].toLocaleString(),
-      note: `${pct(categoryCounts["Over-Exploited"])}% of total`,
+      note: `${((categoryCounts["Over-Exploited"] / stateSummary.total_units) * 100).toFixed(1)}% of total`,
       tone: "over",
     },
   ];
 
-  // Resource Summary Configuration
   const resourceSummary = [
     {
       label: "Annual Rainfall",
@@ -128,7 +113,14 @@ export default function Dashboard() {
     } else {
       setSearchParams({ district: id });
     }
-    setHoveredDistrict(null);
+  };
+
+  const categoryColors = {
+    Safe: "bg-safe",
+    "Semi-Critical": "bg-semcritical",
+    Critical: "bg-critical",
+    "Over-Exploited": "bg-over",
+    Saline: "bg-saline",
   };
 
   return (
@@ -146,18 +138,16 @@ export default function Dashboard() {
         }
       />
 
-      {/* KPI row */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-6">
         {kpis.map((k) => (
           <KPIStatCard key={k.label} {...k} />
         ))}
       </div>
 
-      {/* Map + details */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
         <SectionCard
           title="District Groundwater Status"
-          subtitle="Hover to preview, click a district to drill down"
+          subtitle="Click a district on the map to drill down"
           className="xl:col-span-2">
           <MapVisualizer
             selectedDistrictId={selectedDistrictId}
@@ -170,11 +160,24 @@ export default function Dashboard() {
         </SectionCard>
 
         <SectionCard
-          title={displayDistrict ? displayDistrict.name : "Select a District"}>
+          title={
+            <div className="flex items-center justify-between w-full">
+              <span>
+                {displayDistrict ? displayDistrict.name : "Select a District"}
+              </span>
+              {displayDistrict && (
+                <button
+                  onClick={() => setExplainTerm("Stage of Extraction")}
+                  className="text-xs font-medium text-teal flex items-center gap-1 hover:underline">
+                  <HelpCircle className="w-3.5 h-3.5" /> Explain simply
+                </button>
+              )}
+            </div>
+          }>
           {!displayDistrict ? (
             <div className="flex flex-col items-center justify-center h-full text-center py-10">
               <p className="text-sm text-muted">
-                Hover over or click a district on the map to view its aggregated
+                Click or hover over a district in the map to view its aggregated
                 data and taluka breakdown.
               </p>
             </div>
@@ -182,26 +185,38 @@ export default function Dashboard() {
             <>
               <div className="flex items-center justify-between mt-1 mb-4">
                 <CategoryBadge category={displayDistrict.category} />
-                <span className="text-xs text-muted font-medium bg-subtle px-2 py-1 rounded">
-                  {isPreview ? "Hover Preview" : "District Aggregate (Derived)"}
+                <span className="text-xs text-muted font-medium bg-subtle px-2 py-1 rounded border border-border/50">
+                  {selectedDistrict ? "District Aggregate" : "Hover Preview"}
                 </span>
               </div>
 
               <dl className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <dt className="text-muted">Stage of Extraction</dt>
+                  <dt className="text-muted">
+                    <GlossaryTerm term="Stage of Extraction">
+                      Stage of Extraction
+                    </GlossaryTerm>
+                  </dt>
                   <dd className="font-medium text-ink">
                     {displayDistrict.stage}%
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-muted">Extractable Resource</dt>
+                  <dt className="text-muted">
+                    <GlossaryTerm term="Extractable Resource">
+                      Extractable Resource
+                    </GlossaryTerm>
+                  </dt>
                   <dd className="font-medium text-ink">
                     {displayDistrict.extractable_bcm} BCM
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-muted">Total Extraction</dt>
+                  <dt className="text-muted">
+                    <GlossaryTerm term="Total Extraction">
+                      Total Extraction
+                    </GlossaryTerm>
+                  </dt>
                   <dd className="font-medium text-ink">
                     {displayDistrict.extraction_bcm} BCM
                   </dd>
@@ -214,21 +229,20 @@ export default function Dashboard() {
                 </div>
               </dl>
 
-              {/* Category Breakdown inside the sidebar */}
               <div className="mt-6 pt-4 border-t border-border/60">
                 <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
                   Unit Breakdown
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {Object.entries(displayDistrict.categoryCounts ?? {}).map(
+                  {Object.entries(displayDistrict.categoryCounts).map(
                     ([cat, count]) => {
-                      if (!count) return null;
+                      if (count === 0) return null;
                       return (
                         <span
                           key={cat}
-                          className="inline-flex items-center text-xs bg-subtle px-2 py-1 rounded-md gap-1.5">
+                          className="inline-flex items-center text-xs bg-subtle px-2 py-1 rounded-md gap-1.5 border border-border/50">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${dotColor[cat] || "bg-muted"}`}></span>
+                            className={`w-1.5 h-1.5 rounded-full ${categoryColors[cat] || "bg-muted"}`}></span>
                           {count} {cat}
                         </span>
                       );
@@ -238,9 +252,9 @@ export default function Dashboard() {
               </div>
               <SourceReference
                 text={
-                  isPreview
-                    ? "Hover preview (mock data)"
-                    : "Mock district-level aggregate"
+                  selectedDistrict
+                    ? "Mock district-level aggregate"
+                    : "Hover preview (mock data)"
                 }
               />
             </>
@@ -248,12 +262,11 @@ export default function Dashboard() {
         </SectionCard>
       </div>
 
-      {/* Taluka Drill-Down Table (Only shows if district is selected) */}
       {selectedDistrict && (
         <SectionCard
           title={`Taluka Units in ${selectedDistrict.name}`}
           subtitle="Click a row to view detailed unit records"
-          className="mb-6"
+          className="mb-6 animate-in slide-in-from-bottom-4 duration-300"
           actions={
             <button
               onClick={() => handleSelectDistrict(null)}
@@ -308,7 +321,6 @@ export default function Dashboard() {
         </SectionCard>
       )}
 
-      {/* Area of Focus (Only shows when NOT viewing a specific district) */}
       {!selectedDistrict && (
         <SectionCard
           title="Area of Focus"
@@ -349,32 +361,36 @@ export default function Dashboard() {
         </SectionCard>
       )}
 
-      {/* Resource Summary */}
       {!selectedDistrict && (
         <SectionCard
           title="Groundwater Resource Summary"
-          subtitle="State-level aggregate (derived from 359 units)">
+          subtitle="State-level aggregate (derived)">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {resourceSummary.map((r) => (
               <div key={r.label} className="p-4 rounded-xl bg-subtle">
-                <p className="text-xs text-muted">{r.label}</p>
+                <p className="text-xs text-muted">
+                  <GlossaryTerm term={r.label}>{r.label}</GlossaryTerm>
+                </p>
                 <p className="text-lg font-semibold text-ink mt-1">{r.value}</p>
                 <p className="text-[11px] text-muted mt-0.5">{r.note}</p>
               </div>
             ))}
           </div>
           <SourceReference
-            text={`CGWB / INGRES — ${assessmentYear}. State aggregates derived from 359 mock units.`}
+            text={`CGWB / INGRES — ${assessmentYear}. State aggregates derived from ${stateSummary.total_units} mock units.`}
           />
         </SectionCard>
       )}
 
-      {/* Unit Detail Modal */}
       {selectedUnit && (
         <UnitDetailView
           unit={selectedUnit}
           onClose={() => setSelectedUnit(null)}
         />
+      )}
+
+      {explainTerm && (
+        <ExplainModal term={explainTerm} onClose={() => setExplainTerm(null)} />
       )}
     </>
   );
