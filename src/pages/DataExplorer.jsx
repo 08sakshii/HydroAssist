@@ -21,7 +21,6 @@ export default function DataExplorer() {
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [search, setSearch] = useState("");
 
-  // Fetch districts for the selected year
   const allDistricts = useMemo(
     () => getDistricts(selectedYear),
     [selectedYear],
@@ -57,7 +56,16 @@ export default function DataExplorer() {
         subtitle={`Browse official groundwater records for ${selectedYear}.`}
       />
 
-      <SectionCard className="mb-6">
+      {/* --- ADDED: Print-only Header --- */}
+      <div className="hidden print:block mb-6 border-b border-border pb-4">
+        <h1 className="text-2xl font-bold text-ink">HydroAssist</h1>
+        <p className="text-sm text-muted">
+          Data Explorer Report ({selectedYear})
+        </p>
+      </div>
+      {/* -------------------------------- */}
+
+      <SectionCard className="mb-6 no-print">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="label-sm">Assessment Year</label>
@@ -104,9 +112,9 @@ export default function DataExplorer() {
         />
       ) : (
         <SectionCard>
-          <div className="overflow-x-auto -mx-6 px-6 max-h-[600px] overflow-y-auto">
+          <div className="overflow-x-auto -mx-6 px-6 max-h-[600px] overflow-y-auto print:max-h-none print:overflow-visible">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-white z-10 shadow-sm">
+              <thead className="sticky top-0 bg-white z-10 shadow-sm print:static print:shadow-none">
                 <tr className="text-xs text-muted border-b border-border">
                   <th className="py-3 pr-4 text-left font-medium">District</th>
                   <th className="py-3 pr-4 text-left font-medium">Category</th>
@@ -136,12 +144,21 @@ export default function DataExplorer() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between mt-4 text-xs text-muted">
+
+          {/* --- UPDATED: Export Buttons --- */}
+          <div className="flex items-center justify-between mt-4 text-xs text-muted no-print">
             <span>{filtered.length} record(s)</span>
-            <button onClick={handleExport} className="btn-secondary">
-              Export CSV
-            </button>
+            <div className="flex gap-2">
+              <button onClick={handleExport} className="btn-secondary">
+                Export CSV
+              </button>
+              <button onClick={() => window.print()} className="btn-secondary">
+                Export PDF
+              </button>
+            </div>
           </div>
+          {/* ------------------------------- */}
+
           <SourceReference
             text={`CGWB / INGRES — ${selectedYear} Assessment.`}
           />

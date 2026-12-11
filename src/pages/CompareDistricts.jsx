@@ -62,7 +62,7 @@ export default function CompareDistricts() {
         subtitle={`Understand groundwater stress at a glance (${selectedYear}).`}
         actions={
           <select
-            className="input-base w-auto font-medium"
+            className="input-base w-auto font-medium no-print"
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}>
             {["2020-21", "2022-23", "2024-25", "2025-26"].map((y) => (
@@ -74,7 +74,16 @@ export default function CompareDistricts() {
         }
       />
 
-      <SectionCard title="Select up to 3 Districts" className="mb-6">
+      {/* --- ADDED: Print-only Header --- */}
+      <div className="hidden print:block mb-6 border-b border-border pb-4">
+        <h1 className="text-2xl font-bold text-ink">HydroAssist</h1>
+        <p className="text-sm text-muted">
+          Groundwater District Comparison Report ({selectedYear})
+        </p>
+      </div>
+      {/* -------------------------------- */}
+
+      <SectionCard title="Select up to 3 Districts" className="mb-6 no-print">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[0, 1, 2].map((index) => (
             <div key={index}>
@@ -183,52 +192,55 @@ export default function CompareDistricts() {
       <SectionCard className="mb-6">
         <button
           onClick={() => setShowTable(!showTable)}
-          className="flex items-center gap-2 text-sm font-semibold text-ink hover:text-teal transition-colors w-full">
+          className="flex items-center gap-2 text-sm font-semibold text-ink hover:text-teal transition-colors w-full no-print">
           {showTable ? "▼" : "▶"} See the numbers (Detailed Table)
         </button>
 
-        {showTable && (
-          <div className="overflow-x-auto mt-4 animate-in fade-in slide-in-from-top-2">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-muted border-b border-border">
-                  <th className="py-2 pr-4 font-medium">District</th>
-                  <th className="py-2 px-4 font-medium text-right">Stage %</th>
-                  <th className="py-2 px-4 font-medium text-right">
-                    Recharge (BCM)
-                  </th>
-                  <th className="py-2 px-4 font-medium text-right">
-                    Extractable (BCM)
-                  </th>
-                  <th className="py-2 pl-4 font-medium text-right">
-                    Extraction (BCM)
-                  </th>
+        {/* Show table always in print, toggle in UI */}
+        <div
+          className={`overflow-x-auto mt-4 animate-in fade-in slide-in-from-top-2 ${showTable ? "block" : "hidden print:block"}`}>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted border-b border-border">
+                <th className="py-2 pr-4 font-medium">District</th>
+                <th className="py-2 px-4 font-medium text-right">Stage %</th>
+                <th className="py-2 px-4 font-medium text-right">
+                  Recharge (BCM)
+                </th>
+                <th className="py-2 px-4 font-medium text-right">
+                  Extractable (BCM)
+                </th>
+                <th className="py-2 pl-4 font-medium text-right">
+                  Extraction (BCM)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {selectedDistricts.map((d) => (
+                <tr key={d.name} className="border-b border-border/60">
+                  <td className="py-3 pr-4 font-medium text-ink">{d.name}</td>
+                  <td className="py-3 px-4 text-right">{d.stage}</td>
+                  <td className="py-3 px-4 text-right">{d.recharge_bcm}</td>
+                  <td className="py-3 px-4 text-right">{d.extractable_bcm}</td>
+                  <td className="py-3 pl-4 text-right">{d.extraction_bcm}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {selectedDistricts.map((d) => (
-                  <tr key={d.name} className="border-b border-border/60">
-                    <td className="py-3 pr-4 font-medium text-ink">{d.name}</td>
-                    <td className="py-3 px-4 text-right">{d.stage}</td>
-                    <td className="py-3 px-4 text-right">{d.recharge_bcm}</td>
-                    <td className="py-3 px-4 text-right">
-                      {d.extractable_bcm}
-                    </td>
-                    <td className="py-3 pl-4 text-right">{d.extraction_bcm}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ))}
+            </tbody>
+          </table>
+        </div>
         <SourceReference text={`CGWB / INGRES — ${selectedYear} Assessment`} />
       </SectionCard>
 
-      <div className="flex flex-wrap gap-2">
+      {/* --- UPDATED: Export Buttons with no-print and PDF --- */}
+      <div className="flex flex-wrap gap-2 no-print">
         <button onClick={handleExport} className="btn-secondary">
           Export CSV
         </button>
+        <button onClick={() => window.print()} className="btn-secondary">
+          Export PDF
+        </button>
       </div>
+      {/* ---------------------------------------------------- */}
     </>
   );
 }
