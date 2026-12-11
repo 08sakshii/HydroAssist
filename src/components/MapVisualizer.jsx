@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import {
   ComposableMap,
   Geographies,
@@ -7,7 +7,6 @@ import {
   Marker,
 } from "react-simple-maps";
 import { geoCentroid, geoArea } from "d3-geo";
-import { getDistricts } from "../services/api";
 import geoData from "../data/maharashtra-districts.json";
 
 const MAP_CENTER = [75.8, 19.6];
@@ -21,29 +20,35 @@ const categoryColors = {
 };
 
 const NO_DATA_COLOR = "#E8EDF2";
-
 const norm = (s) =>
   String(s || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z]/g, "");
 
-// GeoJSON uses 2011 names; map them to the names used in your data.
+// Map GeoJSON names to modern data names for internal matching
 const geoAliases = {
   aurangabad: "chhatrapatisambhajinagar",
   osmanabad: "dharashiv",
   ahmednagar: "ahilyanagar",
-  // The map has one "Mumbai" polygon; the data has Mumbai City and Mumbai Suburban.
-  // Showing Mumbai Suburban for the prototype. Merge the two if you need exact values.
-  mumbai: "mumbaisuburban",
+  ahmadnagar: "ahilyanagar",
 };
 
-const getGeoName = (geo) => {
-  const p = geo.properties || {};
-  return p.district || p.NAME_2 || p.name || "Unknown";
+// Map GeoJSON names to short, clean display labels for the map
+const displayAliases = {
+  aurangabad: "Chh. Sambhajinagar", // Abbreviated to fit inside the polygon
+  osmanabad: "Dharashiv",
+  ahmednagar: "Ahilyanagar",
+  ahmadnagar: "Ahilyanagar",
+  mumbai: "Mumbai",
+  mumbaisub: "Mumbai Sub",
 };
+
+const getGeoName = (geo) => geo.properties?.district || "Unknown";
+const getDisplayName = (geoName) => displayAliases[norm(geoName)] || geoName;
 
 export default function MapVisualizer({
+  data,
   selectedDistrictId,
   onSelectDistrict,
   onHoverDistrict,
@@ -54,19 +59,12 @@ export default function MapVisualizer({
     zoom: 1,
   });
 
-  const districts = useMemo(() => {
-    const d = getDistricts();
-    return Array.isArray(d) ? d : [];
-  }, []);
-
-  const lookup = useMemo(
-    () => new Map(districts.map((d) => [norm(d.name), d])),
-    [districts],
-  );
+  const lookup = new Map(data?.map((d) => [norm(d.name), d]) || []);
 
   const getDistrictData = (geoName) => {
     const key = norm(geoName);
-    return lookup.get(geoAliases[key] || key) || lookup.get(key) || null;
+    const aliasKey = geoAliases[key] || key;
+    return lookup.get(aliasKey) || lookup.get(key) || null;
   };
 
   const handleZoomIn = () =>
@@ -74,8 +72,6 @@ export default function MapVisualizer({
   const handleZoomOut = () =>
     setPosition((p) => ({ ...p, zoom: Math.max(p.zoom / 1.5, 1) }));
   const handleReset = () => setPosition({ coordinates: MAP_CENTER, zoom: 1 });
-
-  const hoveredData = hovered ? getDistrictData(hovered) : null;
 
   return (
     <div className="relative w-full h-[450px] bg-[#F8FAFC] rounded-xl overflow-hidden border border-border">
@@ -94,52 +90,39 @@ export default function MapVisualizer({
           <Geographies geography={geoData}>
             {({ geographies }) =>
               geographies.map((geo) => {
-                const name = getGeoName(geo);
-                const data = getDistrictData(name);
-                const fillColor =
-                  (data && categoryColors[data.category]) || NO_DATA_COLOR;
-                const isSelected = data && data.id === selectedDistrictId;
-                const stroke = isSelected ? "#007F86" : "#475569";
-                const strokeWidth = isSelected ? 1.6 : 0.8;
+                const rawName = getGeoName(geo);
+                const district = getDistrictData(rawName);
+                const fillColor = district
+                  ? categoryColors[district.category]
+                  : NO_DATA_COLOR;
+                const isSelected =
+                  district && district.name === selectedDistrictId;
 
                 return (
                   <Geography
                     key={geo.rsmKey}
                     geography={geo}
                     fill={fillColor}
-                    stroke={stroke}
-                    strokeWidth={strokeWidth}
+                    stroke={isSelected ? "#007F86" : "#475569"}
+                    strokeWidth={isSelected ? 1.6 : 0.8}
                     onMouseEnter={() => {
-                      setHovered(name);
-                      if (onHoverDistrict) onHoverDistrict(data);
+                      setHovered(rawName);
+                      if (onHoverDistrict) onHoverDistrict(district);
                     }}
                     onMouseLeave={() => {
                       setHovered(null);
                       if (onHoverDistrict) onHoverDistrict(null);
                     }}
-                    onClick={() => {
-                      if (data && onSelectDistrict) onSelectDistrict(data.id);
-                    }}
+                    onClick={() => district && onSelectDistrict(district.name)}
                     style={{
-                      default: {
-                        fill: fillColor,
-                        stroke,
-                        strokeWidth,
-                        outline: "none",
-                      },
+                      default: { outline: "none" },
                       hover: {
                         fill: fillColor,
                         stroke: "#007F86",
                         strokeWidth: 1.5,
-                        outline: "none",
-                        cursor: data ? "pointer" : "default",
+                        cursor: district ? "pointer" : "default",
                       },
-                      pressed: {
-                        fill: fillColor,
-                        stroke: "#007F86",
-                        strokeWidth: 2,
-                        outline: "none",
-                      },
+                      pressed: { fill: fillColor, outline: "none" },
                     }}
                   />
                 );
@@ -147,14 +130,16 @@ export default function MapVisualizer({
             }
           </Geographies>
 
-          {/* District names */}
+          {/* Map Labels */}
           {geoData.features.map((feature, i) => {
-            const name = getGeoName(feature);
+            const rawName = getGeoName(feature);
+            const labelName = getDisplayName(rawName); // Use the short alias here
             const [lng, lat] = geoCentroid(feature);
             const fontSize = Math.max(
               3,
               Math.min(8, Math.sqrt(geoArea(feature)) * 500),
             );
+
             return (
               <Marker key={i} coordinates={[lng, lat]}>
                 <text
@@ -165,7 +150,7 @@ export default function MapVisualizer({
                     fill: "#1E293B",
                     pointerEvents: "none",
                   }}>
-                  {name}
+                  {labelName}
                 </text>
               </Marker>
             );
@@ -173,21 +158,21 @@ export default function MapVisualizer({
         </ZoomableGroup>
       </ComposableMap>
 
-      {/* Zoom controls */}
+      {/* Zoom Controls (Restored) */}
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-1">
         <button
           onClick={handleZoomIn}
-          className="w-8 h-8 bg-white border border-border rounded-lg shadow-sm text-ink text-lg font-semibold hover:bg-subtle">
+          className="w-8 h-8 bg-white border border-border rounded-lg shadow-sm text-ink text-lg font-semibold hover:bg-subtle flex items-center justify-center">
           +
         </button>
         <button
           onClick={handleZoomOut}
-          className="w-8 h-8 bg-white border border-border rounded-lg shadow-sm text-ink text-lg font-semibold hover:bg-subtle">
+          className="w-8 h-8 bg-white border border-border rounded-lg shadow-sm text-ink text-lg font-semibold hover:bg-subtle flex items-center justify-center">
           −
         </button>
         <button
           onClick={handleReset}
-          className="w-8 h-8 bg-white border border-border rounded-lg shadow-sm text-ink text-xs font-semibold hover:bg-subtle">
+          className="w-8 h-8 bg-white border border-border rounded-lg shadow-sm text-ink text-xs font-semibold hover:bg-subtle flex items-center justify-center">
           ⟲
         </button>
       </div>
@@ -195,42 +180,29 @@ export default function MapVisualizer({
       {/* Tooltip */}
       {hovered && (
         <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-sm border border-border p-3 rounded-lg shadow-lg pointer-events-none z-10 text-sm">
-          <p className="font-semibold text-ink">{hovered}</p>
-          {!hoveredData ? (
-            <p className="text-muted text-xs mt-1">No data available</p>
-          ) : (
-            <>
-              <p className="text-muted text-xs mt-1">
-                Category: {hoveredData.category}
-              </p>
-              <p className="text-muted text-xs">Units: {hoveredData.units}</p>
-              <p className="text-muted text-xs">Stage: {hoveredData.stage}%</p>
-            </>
-          )}
+          {/* Show the FULL name in the tooltip, not the shortened one */}
+          <p className="font-semibold text-ink">
+            {norm(hovered) === "aurangabad"
+              ? "Chhatrapati Sambhajinagar"
+              : getDisplayName(hovered)}
+          </p>
+          {(() => {
+            const d = getDistrictData(hovered);
+            if (!d)
+              return (
+                <p className="text-muted text-xs mt-1">No data available</p>
+              );
+            return (
+              <>
+                <p className="text-muted text-xs mt-1">
+                  Category: {d.category}
+                </p>
+                <p className="text-muted text-xs">Stage: {d.stage}%</p>
+              </>
+            );
+          })()}
         </div>
       )}
-
-      {/* Legend */}
-      <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-x-4 gap-y-2 bg-white/95 backdrop-blur-sm p-3 rounded-lg border border-border shadow-sm">
-        {Object.entries(categoryColors).map(([name, color]) => (
-          <div
-            key={name}
-            className="flex items-center gap-1.5 text-xs text-muted">
-            <span
-              className="w-3 h-3 rounded-sm"
-              style={{ backgroundColor: color }}
-            />
-            <span>{name}</span>
-          </div>
-        ))}
-        <div className="flex items-center gap-1.5 text-xs text-muted">
-          <span
-            className="w-3 h-3 rounded-sm"
-            style={{ backgroundColor: NO_DATA_COLOR }}
-          />
-          <span>No Data</span>
-        </div>
-      </div>
     </div>
   );
 }

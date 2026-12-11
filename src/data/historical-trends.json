@@ -22,7 +22,7 @@
     "over_exploited_units": 15
   },
   {
-    "year": "2024-25",
+    "year": "assessmentYear",
     "stage_pct": 54.99,
     "total_extraction_bcm": 16.63,
     "total_extractable_bcm": 30.25,

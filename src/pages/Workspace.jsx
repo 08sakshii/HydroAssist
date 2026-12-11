@@ -16,7 +16,11 @@ import { getDistricts } from "../services/api";
 export default function Workspace() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const districts = getDistricts();
+
+  // Fetch real data for the current year
+  const currentDistricts = getDistricts("2025-26");
+  // Grab the first 4 districts to act as "Saved" districts
+  const savedDistricts = currentDistricts.slice(0, 4);
 
   return (
     <>
@@ -26,6 +30,7 @@ export default function Workspace() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Saved Districts (Now Dynamic) */}
         <SectionCard
           title={
             <div className="flex items-center gap-2">
@@ -35,9 +40,9 @@ export default function Workspace() {
           }
           className="h-fit">
           <div className="space-y-3">
-            {districts.slice(0, 4).map((d) => (
+            {savedDistricts.map((d) => (
               <div
-                key={d.id}
+                key={d.name}
                 onClick={() => navigate(`/explorer`)}
                 className="flex justify-between items-center p-3 rounded-lg border border-border/50 hover:border-aqua hover:bg-subtle/30 cursor-pointer transition-all">
                 <div className="flex items-center gap-2">
@@ -50,7 +55,7 @@ export default function Workspace() {
           </div>
         </SectionCard>
 
-        {/* ... Recent Activity and Alerts stay the same ... */}
+        {/* Recent Activity (Static Demo) */}
         <SectionCard
           title={
             <div className="flex items-center gap-2">
@@ -78,9 +83,21 @@ export default function Workspace() {
               </div>
               <span className="text-xs">Yesterday</span>
             </div>
+            <div className="flex justify-between items-center text-muted">
+              <div>
+                <span className="block text-xs text-muted mb-0.5">
+                  Ran Scenario
+                </span>
+                <span className="font-medium text-ink">
+                  -20% Rain in Solapur
+                </span>
+              </div>
+              <span className="text-xs">3 days ago</span>
+            </div>
           </div>
         </SectionCard>
 
+        {/* Alerts (Static Demo) */}
         <SectionCard
           title={
             <div className="flex items-center gap-2">
@@ -97,7 +114,8 @@ export default function Workspace() {
                   Solapur status changed
                 </p>
                 <p className="text-xs text-muted mt-1">
-                  Madha taluka moved to Over-Exploited.
+                  Madha taluka moved to Over-Exploited based on recent 2024-25
+                  data.
                 </p>
                 <button className="text-xs font-medium text-over mt-3 flex items-center gap-1 hover:underline">
                   View details <ArrowRight className="w-3 h-3" />

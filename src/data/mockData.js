@@ -1,7 +1,7 @@
 // src/data/mockData.js
 
 // Assessment year constant
-export const assessmentYear = "2025-26 (mock)";
+export const assessmentYear = "2025-26";
 
 // Color maps remain (used by badges and maps)
 export const categoryColor = {

@@ -6,8 +6,7 @@ import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
 import GlossaryTerm from "../components/GlossaryTerm";
 import ExplainModal from "../components/ExplainModal";
-import { assessmentYear } from "../data/mockData";
-import { getDistricts, getDistrict } from "../services/api";
+import { getDistricts } from "../services/api";
 
 const getCategory = (stage) => {
   if (stage <= 70) return "Safe";
@@ -24,32 +23,42 @@ const getCategoryColor = (stage) => {
 };
 
 export default function ScenarioSimulator() {
-  const districts = getDistricts();
-  const [districtId, setDistrictId] = useState(districts[0]?.id || "");
+  const [selectedYear, setSelectedYear] = useState("2025-26");
+  const districts = getDistricts(selectedYear);
+
+  const [districtName, setDistrictName] = useState(districts[0]?.name || "");
   const [extractionAdj, setExtractionAdj] = useState(0);
   const [rechargeAdj, setRechargeAdj] = useState(0);
   const [explainTerm, setExplainTerm] = useState(null);
 
-  const base = getDistrict(districtId);
+  // Find the base district
+  const base = districts.find((d) => d.name === districtName) || districts[0];
 
   const scenario = useMemo(() => {
     if (!base) return {};
 
-    const extraction = base.extraction_bcm * (1 + extractionAdj / 100);
-    const recharge = base.recharge_bcm * (1 + rechargeAdj / 100);
+    // Base values from CSV (in BCM)
+    const baseRecharge = base.recharge_bcm;
+    const baseExtraction = base.extraction_bcm;
+    const baseExtractable = base.extractable_bcm;
 
-    const dischargeRatio =
-      (base.recharge_bcm - base.extractable_bcm) / base.recharge_bcm;
-    const naturalDischarge = recharge * dischargeRatio;
-    const extractable = Math.max(recharge - naturalDischarge, 0.01);
-    const stage = (extraction / extractable) * 100;
+    // Calculate natural discharge based on real data (Recharge - Extractable)
+    const naturalDischarge = baseRecharge - baseExtractable;
+
+    // Apply user adjustments
+    const newExtraction = baseExtraction * (1 + extractionAdj / 100);
+    const newRecharge = baseRecharge * (1 + rechargeAdj / 100);
+
+    // Recalculate extractable based on new recharge
+    const newExtractable = Math.max(newRecharge - naturalDischarge, 0.01);
+    const newStage = (newExtraction / newExtractable) * 100;
 
     return {
-      extraction: Math.round(extraction * 100) / 100,
-      recharge: Math.round(recharge * 100) / 100,
-      naturalDischarge: Math.round(naturalDischarge * 100) / 100,
-      extractable: Math.round(extractable * 100) / 100,
-      stage: Math.round(stage * 10) / 10,
+      extraction: Number(newExtraction.toFixed(2)),
+      recharge: Number(newRecharge.toFixed(2)),
+      naturalDischarge: Number(naturalDischarge.toFixed(2)),
+      extractable: Number(newExtractable.toFixed(2)),
+      stage: Number(newStage.toFixed(1)),
     };
   }, [base, extractionAdj, rechargeAdj]);
 
@@ -70,7 +79,22 @@ export default function ScenarioSimulator() {
     <>
       <PageHeader
         title="Scenario Simulator"
-        subtitle="Explore hypothetical changes in recharge and extraction."
+        subtitle={`Explore hypothetical changes in recharge and extraction (${selectedYear}).`}
+        actions={
+          <select
+            className="input-base w-auto font-medium"
+            value={selectedYear}
+            onChange={(e) => {
+              setSelectedYear(e.target.value);
+              setDistrictName(getDistricts(e.target.value)[0]?.name || "");
+            }}>
+            {["2020-21", "2022-23", "2024-25", "2025-26"].map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        }
       />
 
       <Disclaimer tone="warning">
@@ -83,11 +107,11 @@ export default function ScenarioSimulator() {
         <SectionCard title="Inputs" className="lg:col-span-1">
           <label className="label-sm">District</label>
           <select
-            value={districtId}
-            onChange={(e) => setDistrictId(e.target.value)}
+            value={districtName}
+            onChange={(e) => setDistrictName(e.target.value)}
             className="input-base mb-6">
             {districts.map((d) => (
-              <option key={d.id} value={d.id}>
+              <option key={d.name} value={d.name}>
                 {d.name}
               </option>
             ))}
@@ -218,9 +242,9 @@ export default function ScenarioSimulator() {
                 </GlossaryTerm>
               </span>
               <span className="text-muted">
-                {base.recharge_bcm - base.extractable_bcm} →{" "}
+                {scenario.naturalDischarge} →{" "}
                 <strong className="text-ink">
-                  {scenario.naturalDischarge.toFixed(2)}
+                  {scenario.naturalDischarge}
                 </strong>
               </span>
             </div>
@@ -280,9 +304,7 @@ export default function ScenarioSimulator() {
             </div>
           </div>
         </div>
-        <SourceReference
-          text={`Baseline: CGWB / INGRES — ${assessmentYear}.`}
-        />
+        <SourceReference text={`Baseline: CGWB / INGRES — ${selectedYear}.`} />
       </SectionCard>
 
       {explainTerm && (

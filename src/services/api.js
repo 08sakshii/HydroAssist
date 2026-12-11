@@ -1,112 +1,92 @@
-// src/services/api.js
-import units from "../data/units.json";
 import { getCategoryFromStage, HAM_TO_BCM } from "../config/thresholds";
 
-// Helper: Convert ham to BCM and round to 2 decimals
-export const toBCM = (ham) => Number((ham / HAM_TO_BCM).toFixed(2));
+import raw2020 from "../data/mh_gw_2020.csv?raw";
+import raw2022 from "../data/mh_gw_2022.csv?raw";
+import raw2024 from "../data/mh_gw_2024.csv?raw";
+import raw2025 from "../data/mh_gw_2025.csv?raw";
 
-// 1. Get all units (with optional filtering)
-export function getUnits({ district, category } = {}) {
-  let filtered = [...units];
-  if (district) filtered = filtered.filter((u) => u.district === district);
-  if (category) filtered = filtered.filter((u) => u.category === category);
-  return filtered;
-}
+const parseCSV = (csvString, year) => {
+  const lines = csvString.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+  const dataLines = lines.slice(1);
+  const districts = [];
 
-// 2. Get unique districts with computed aggregates
-export function getDistricts() {
-  const districtMap = new Map();
+  dataLines.forEach(line => {
+    const cols = line.split(",").map(c => c.trim().replace(/^"|"$/g, ''));
+    if (!cols[0] || cols[1].toLowerCase().includes("total")) return;
 
-  units.forEach((u) => {
-    if (!districtMap.has(u.district)) {
-      districtMap.set(u.district, {
-        name: u.district,
-        totalRecharge: 0,
-        totalExtractable: 0,
-        totalExtraction: 0,
-        unitCount: 0,
-        categories: {
-          Safe: 0,
-          "Semi-Critical": 0,
-          Critical: 0,
-          "Over-Exploited": 0,
-          Saline: 0,
-        },
-      });
-    }
-    const d = districtMap.get(u.district);
-    d.totalRecharge += u.recharge_ham;
-    d.totalExtractable += u.extractable_ham;
-    d.totalExtraction += u.extraction_ham;
-    d.unitCount += 1;
-    d.categories[u.category] += 1;
-  });
+    const name = cols[1];
+    const recharge_ham = parseFloat(cols[6]) || 0;
+    const natural_discharge_ham = parseFloat(cols[7]) || 0; // Added this!
+    const extractable_ham = parseFloat(cols[8]) || 0;
+    const extraction_ham = parseFloat(cols[12]) || 0;
+    const stage = parseFloat(cols[15]) || 0;
 
-  return Array.from(districtMap.values()).map((d) => {
-    const stage = Number(
-      ((d.totalExtraction / d.totalExtractable) * 100).toFixed(1),
-    );
-    return {
-      id: d.name.toLowerCase().replace(/\s+/g, "-"),
-      name: d.name,
-      stage,
+    let displayName = name;
+    if (name === "Aurangabad") displayName = "Chhatrapati Sambhajinagar";
+    if (name === "Osmanabad") displayName = "Dharashiv";
+    if (name === "Ahmednagar") displayName = "Ahilyanagar";
+
+    districts.push({
+      name: displayName,
+      sourceName: name,
+      year: year,
       category: getCategoryFromStage(stage),
-      recharge_bcm: toBCM(d.totalRecharge),
-      extractable_bcm: toBCM(d.totalExtractable),
-      extraction_bcm: toBCM(d.totalExtraction),
-      units: d.unitCount,
-      categoryCounts: d.categories,
-      isDerived: true,
-    };
+      stage: stage,
+      recharge_bcm: Number((recharge_ham / HAM_TO_BCM).toFixed(2)),
+      discharge_bcm: Number((natural_discharge_ham / HAM_TO_BCM).toFixed(2)), // Added this!
+      extractable_bcm: Number((extractable_ham / HAM_TO_BCM).toFixed(2)),
+      extraction_bcm: Number((extraction_ham / HAM_TO_BCM).toFixed(2)),
+    });
   });
+  return districts;
+};
+
+const DATA_BY_YEAR = {
+  "2020-21": parseCSV(raw2020, "2020-21"),
+  "2022-23": parseCSV(raw2022, "2022-23"),
+  "2024-25": parseCSV(raw2024, "2024-25"),
+  "2025-26": parseCSV(raw2025, "2025-26"),
+};
+
+export function getDistricts(year = "2025-26") {
+  return DATA_BY_YEAR[year] || [];
 }
 
-// 3. Get a single district by ID
-export function getDistrict(id) {
-  return getDistricts().find((d) => d.id === id);
-}
-
-// 4. Get state summary (aggregated from all units)
-export function getStateSummary() {
-  const totalRecharge = units.reduce((sum, u) => sum + u.recharge_ham, 0);
-  const totalDischarge = units.reduce(
-    (sum, u) => sum + u.natural_discharges_ham,
-    0,
+export function getDistrict(id, year = "2025-26") {
+  return getDistricts(year).find(d => 
+    d.name.toLowerCase().replace(/\s+/g, "-") === id || 
+    d.name.toLowerCase() === id.toLowerCase()
   );
-  const totalExtractable = units.reduce((sum, u) => sum + u.extractable_ham, 0);
-  const totalExtraction = units.reduce((sum, u) => sum + u.extraction_ham, 0);
-  const stage = Number(((totalExtraction / totalExtractable) * 100).toFixed(1));
+}
 
+export function getStateSummary(year = "2025-26") {
+  const units = getDistricts(year);
+  const totalRecharge = units.reduce((sum, u) => sum + u.recharge_bcm, 0);
+  const totalDischarge = units.reduce((sum, u) => sum + u.discharge_bcm, 0);
+  const totalExtractable = units.reduce((sum, u) => sum + u.extractable_bcm, 0);
+  const totalExtraction = units.reduce((sum, u) => sum + u.extraction_bcm, 0);
+  
   return {
-    recharge_bcm: toBCM(totalRecharge),
-    discharge_bcm: toBCM(totalDischarge),
-    extractable_bcm: toBCM(totalExtractable),
-    extraction_bcm: toBCM(totalExtraction),
-    stage_pct: stage,
+    recharge_bcm: Number(totalRecharge.toFixed(2)),
+    discharge_bcm: Number(totalDischarge.toFixed(2)),
+    extractable_bcm: Number(totalExtractable.toFixed(2)),
+    extraction_bcm: Number(totalExtraction.toFixed(2)),
+    stage_pct: Number(((totalExtraction / totalExtractable) * 100).toFixed(1)),
     total_units: units.length,
   };
 }
 
-// 5. Get category counts (for KPIs)
-export function getCategoryCounts() {
-  const counts = {
-    Safe: 0,
-    "Semi-Critical": 0,
-    Critical: 0,
-    "Over-Exploited": 0,
-    Saline: 0,
-  };
-  units.forEach((u) => {
-    counts[u.category] += 1;
-  });
+export function getCategoryCounts(year = "2025-26") {
+  const units = getDistricts(year);
+  const counts = { Safe: 0, "Semi-Critical": 0, Critical: 0, "Over-Exploited": 0 };
+  units.forEach(u => { counts[u.category]++; });
   return counts;
 }
 
-// 6. Get focus units (Critical, OE, Saline)
-export function getFocusUnits() {
+// Added back: Get units that need attention
+export function getFocusUnits(year = "2025-26") {
+  const units = getDistricts(year);
   return units
-    .filter((u) =>
-      ["Critical", "Over-Exploited", "Saline"].includes(u.category),
-    )
-    .sort((a, b) => b.stage_pct - a.stage_pct);
+    .filter(u => u.category === "Critical" || u.category === "Over-Exploited")
+    .sort((a, b) => b.stage - a.stage);
 }
