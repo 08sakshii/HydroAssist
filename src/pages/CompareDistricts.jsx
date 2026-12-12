@@ -8,7 +8,7 @@ import { getDistricts } from "../services/api";
 import { exportToCSV } from "../utils/exportUtils";
 
 export default function CompareDistricts() {
-  const [selectedYear, setSelectedYear] = useState("2025-26");
+  const [selectedYear, setSelectedYear] = useState("2025");
   const districts = getDistricts(selectedYear);
 
   // We will compare 3 districts

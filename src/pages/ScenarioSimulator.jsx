@@ -23,7 +23,7 @@ const getCategoryColor = (stage) => {
 };
 
 export default function ScenarioSimulator() {
-  const [selectedYear, setSelectedYear] = useState("2025-26");
+  const [selectedYear, setSelectedYear] = useState("2025");
   const districts = getDistricts(selectedYear);
 
   const [districtName, setDistrictName] = useState(districts[0]?.name || "");

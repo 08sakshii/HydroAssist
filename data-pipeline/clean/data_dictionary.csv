@@ -1,0 +1,8 @@
+field,meaning,unit,how_derived
+year_label,Assessment year,YYYY,From sources.json
+district_name,Current official name,text,Mapped from source_name
+recharge_total_ham,Total annual recharge,ham,Sum of parts
+natural_discharges_ham,Total natural discharges,ham,Raw data
+extractable_ham,Annual extractable resource,ham,recharge - discharges
+stage_pct_computed,Computed stage of extraction,%,extraction / extractable * 100
+category_by_stage,Category based on stage,text,Thresholds (70/90/100)

@@ -1,0 +1,5 @@
+{
+  "thresholds": { "safe_max": 70, "semi_critical_max": 90, "critical_max": 100 },
+  "tolerances": { "ham_abs": 1.0, "stage_points": 0.05, "bcm_total_row": 0.01 },
+  "ham_per_bcm": 100000
+}

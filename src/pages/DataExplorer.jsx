@@ -17,7 +17,7 @@ const categories = [
 ];
 
 export default function DataExplorer() {
-  const [selectedYear, setSelectedYear] = useState("2025-26");
+  const [selectedYear, setSelectedYear] = useState("2025");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [search, setSearch] = useState("");
 

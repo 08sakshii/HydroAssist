@@ -26,21 +26,22 @@ const norm = (s) =>
     .toLowerCase()
     .replace(/[^a-z]/g, "");
 
-// Map GeoJSON names to modern data names for internal matching
+// THIS IS THE CRUCIAL FIX
+// It maps the names in the GeoJSON file to the clean names in your CSV
 const geoAliases = {
   aurangabad: "chhatrapatisambhajinagar",
   osmanabad: "dharashiv",
   ahmednagar: "ahilyanagar",
-  ahmadnagar: "ahilyanagar",
+  ahmadnagar: "ahilyanagar", // catch spelling variations
+  yawatmal: "yavatmal", // catch spelling variations
+  mumbaisub: "mumbaisuburban", // catch the shortened name
 };
 
-// Map GeoJSON names to short, clean display labels for the map
 const displayAliases = {
-  aurangabad: "Chh. Sambhajinagar", // Abbreviated to fit inside the polygon
+  aurangabad: "Chh. Sambhajinagar",
   osmanabad: "Dharashiv",
   ahmednagar: "Ahilyanagar",
   ahmadnagar: "Ahilyanagar",
-  mumbai: "Mumbai",
   mumbaisub: "Mumbai Sub",
 };
 
@@ -59,6 +60,7 @@ export default function MapVisualizer({
     zoom: 1,
   });
 
+  // Create a normalized lookup of the data
   const lookup = new Map(data?.map((d) => [norm(d.name), d]) || []);
 
   const getDistrictData = (geoName) => {
@@ -92,9 +94,13 @@ export default function MapVisualizer({
               geographies.map((geo) => {
                 const rawName = getGeoName(geo);
                 const district = getDistrictData(rawName);
-                const fillColor = district
-                  ? categoryColors[district.category]
-                  : NO_DATA_COLOR;
+
+                // FIX: Ensure fill is NEVER undefined
+                const fillColor =
+                  district && categoryColors[district.category]
+                    ? categoryColors[district.category]
+                    : NO_DATA_COLOR;
+
                 const isSelected =
                   district && district.name === selectedDistrictId;
 
@@ -133,7 +139,7 @@ export default function MapVisualizer({
           {/* Map Labels */}
           {geoData.features.map((feature, i) => {
             const rawName = getGeoName(feature);
-            const labelName = getDisplayName(rawName); // Use the short alias here
+            const labelName = getDisplayName(rawName);
             const [lng, lat] = geoCentroid(feature);
             const fontSize = Math.max(
               3,
@@ -158,7 +164,7 @@ export default function MapVisualizer({
         </ZoomableGroup>
       </ComposableMap>
 
-      {/* Zoom Controls (Restored) */}
+      {/* Zoom Controls */}
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-1">
         <button
           onClick={handleZoomIn}
@@ -180,7 +186,6 @@ export default function MapVisualizer({
       {/* Tooltip */}
       {hovered && (
         <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-sm border border-border p-3 rounded-lg shadow-lg pointer-events-none z-10 text-sm">
-          {/* Show the FULL name in the tooltip, not the shortened one */}
           <p className="font-semibold text-ink">
             {norm(hovered) === "aurangabad"
               ? "Chhatrapati Sambhajinagar"

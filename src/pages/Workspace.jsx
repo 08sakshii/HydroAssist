@@ -1,26 +1,20 @@
 import { useNavigate } from "react-router-dom";
 import {
-  Bookmark,
   History,
   BellRing,
   ArrowRight,
-  MapPin,
   Activity,
+  LayoutDashboard,
+  BarChart2,
+  GitCompare,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
-import CategoryBadge from "../components/CategoryBadge";
-import { getDistricts } from "../services/api";
 
 export default function Workspace() {
   const { user } = useAuth();
   const navigate = useNavigate();
-
-  // Fetch real data for the current year
-  const currentDistricts = getDistricts("2025-26");
-  // Grab the first 4 districts to act as "Saved" districts
-  const savedDistricts = currentDistricts.slice(0, 4);
 
   return (
     <>
@@ -30,28 +24,57 @@ export default function Workspace() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Saved Districts (Now Dynamic) */}
+        {/* Quick Access (Replaces Saved Districts) */}
         <SectionCard
           title={
             <div className="flex items-center gap-2">
-              <Bookmark className="w-4 h-4 text-teal" />
-              <span>Saved Districts</span>
+              <LayoutDashboard className="w-4 h-4 text-teal" />
+              <span>Quick Access</span>
             </div>
           }
           className="h-fit">
           <div className="space-y-3">
-            {savedDistricts.map((d) => (
-              <div
-                key={d.name}
-                onClick={() => navigate(`/explorer`)}
-                className="flex justify-between items-center p-3 rounded-lg border border-border/50 hover:border-aqua hover:bg-subtle/30 cursor-pointer transition-all">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted" />
-                  <span className="text-sm font-medium text-ink">{d.name}</span>
+            <button
+              onClick={() => navigate("/explorer")}
+              className="w-full flex items-center justify-between p-3 rounded-lg border border-border/50 hover:border-aqua hover:bg-subtle/30 cursor-pointer transition-all">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-aqua/10 flex items-center justify-center text-teal">
+                  <LayoutDashboard className="w-4 h-4" />
                 </div>
-                <CategoryBadge category={d.category} />
+                <span className="text-sm font-medium text-ink">
+                  Data Explorer
+                </span>
               </div>
-            ))}
+              <ArrowRight className="w-4 h-4 text-muted" />
+            </button>
+
+            <button
+              onClick={() => navigate("/compare")}
+              className="w-full flex items-center justify-between p-3 rounded-lg border border-border/50 hover:border-aqua hover:bg-subtle/30 cursor-pointer transition-all">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-aqua/10 flex items-center justify-center text-teal">
+                  <GitCompare className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-medium text-ink">
+                  Compare Districts
+                </span>
+              </div>
+              <ArrowRight className="w-4 h-4 text-muted" />
+            </button>
+
+            <button
+              onClick={() => navigate("/scenario")}
+              className="w-full flex items-center justify-between p-3 rounded-lg border border-border/50 hover:border-aqua hover:bg-subtle/30 cursor-pointer transition-all">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-aqua/10 flex items-center justify-center text-teal">
+                  <BarChart2 className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-medium text-ink">
+                  Scenario Simulator
+                </span>
+              </div>
+              <ArrowRight className="w-4 h-4 text-muted" />
+            </button>
           </div>
         </SectionCard>
 
@@ -68,9 +91,9 @@ export default function Workspace() {
             <div className="flex justify-between items-center text-muted border-b border-border/50 pb-3">
               <div>
                 <span className="block text-xs text-muted mb-0.5">
-                  Viewed Taluka
+                  Viewed District
                 </span>
-                <span className="font-medium text-ink">Haveli</span>
+                <span className="font-medium text-ink">Pune</span>
               </div>
               <span className="text-xs">2h ago</span>
             </div>
@@ -111,11 +134,10 @@ export default function Workspace() {
               <Activity className="w-5 h-5 text-over flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-ink">
-                  Solapur status changed
+                  Amravati status changed
                 </p>
                 <p className="text-xs text-muted mt-1">
-                  Madha taluka moved to Over-Exploited based on recent 2024-25
-                  data.
+                  Amravati district moved to Critical based on recent 2025 data.
                 </p>
                 <button className="text-xs font-medium text-over mt-3 flex items-center gap-1 hover:underline">
                   View details <ArrowRight className="w-3 h-3" />

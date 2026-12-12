@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import KPIStatCard from "../components/KPIStatCard";
@@ -20,9 +20,20 @@ export default function Dashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedDistrictName = searchParams.get("district");
 
-  const [selectedYear, setSelectedYear] = useState("2025-26");
+  // 1. Force the default state to be a valid year
+  const [selectedYear, setSelectedYear] = useState(YEARS[3]); // "2025-26"
   const [hoveredDistrict, setHoveredDistrict] = useState(null);
 
+  // 2. Add a safety check: if data fails to load, fallback to 2025-26
+  useEffect(() => {
+    const check = getDistricts(selectedYear);
+    if (check.length === 0) {
+      console.warn(`No data for ${selectedYear}, falling back to 2025-26`);
+      setSelectedYear("2025-26");
+    }
+  }, [selectedYear]);
+
+  // 3. Fetch data with robust fallback
   const currentDistricts = useMemo(
     () => getDistricts(selectedYear),
     [selectedYear],
@@ -35,14 +46,15 @@ export default function Dashboard() {
     () => getCategoryCounts(selectedYear),
     [selectedYear],
   );
-  const focusUnits = useMemo(() => getFocusUnits(selectedYear), [selectedYear]); // <-- Added back
+  const focusUnits = useMemo(() => getFocusUnits(selectedYear), [selectedYear]);
 
+  // 4. KPIs with safety check
   const kpis = useMemo(() => {
     const total = stateSummary.total_units || 1;
     return [
       {
         label: "Total Districts",
-        value: total.toString(),
+        value: stateSummary.total_units.toString(),
         note: "Maharashtra",
       },
       {
@@ -106,7 +118,7 @@ export default function Dashboard() {
       },
     ],
     [stateSummary],
-  ); // <-- Added back
+  );
 
   const selectedDistrict = useMemo(() => {
     if (!selectedDistrictName) return null;
@@ -118,7 +130,7 @@ export default function Dashboard() {
   const displayDistrict = selectedDistrict || hoveredDistrict;
 
   return (
-    <>
+    <div className="animate-in fade-in duration-300">
       <PageHeader
         title="Groundwater Overview"
         subtitle="Maharashtra district-level groundwater assessment"
@@ -228,7 +240,6 @@ export default function Dashboard() {
         </SectionCard>
       </div>
 
-      {/* RESTORED: Area of Focus */}
       <SectionCard
         title="Area of Focus"
         subtitle={`Districts with Critical or Over-Exploited status (${selectedYear})`}
@@ -272,7 +283,6 @@ export default function Dashboard() {
         </div>
       </SectionCard>
 
-      {/* RESTORED: Groundwater Resource Summary */}
       <SectionCard
         title="Groundwater Resource Summary"
         subtitle={`State-level aggregate (${selectedYear})`}>
@@ -291,6 +301,6 @@ export default function Dashboard() {
           text={`CGWB / INGRES — ${selectedYear}. State aggregates derived from official district reports.`}
         />
       </SectionCard>
-    </>
+    </div>
   );
 }

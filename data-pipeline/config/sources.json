@@ -1,0 +1,34 @@
+[
+  {
+    "file": "mh_gw_2020.csv",
+    "assessment_year_label": "2020-21",
+    "portal_label_exact": "2020-21",
+    "downloaded_on": "2026-12-12",
+    "source": "INGRES (ingres.iith.ac.in)",
+    "notes": ""
+  },
+  {
+    "file": "mh_gw_2022.csv",
+    "assessment_year_label": "2022-23",
+    "portal_label_exact": "2022-23",
+    "downloaded_on": "2026-12-12",
+    "source": "INGRES (ingres.iith.ac.in)",
+    "notes": "Corrupted cell in Total(Ham) row"
+  },
+  {
+    "file": "mh_gw_2024.csv",
+    "assessment_year_label": "2024-25",
+    "portal_label_exact": "2024-25",
+    "downloaded_on": "2026-12-12",
+    "source": "INGRES (ingres.iith.ac.in)",
+    "notes": "Missing Mumbai rows"
+  },
+  {
+    "file": "mh_gw_2025.csv",
+    "assessment_year_label": "2025-26",
+    "portal_label_exact": "2025-26",
+    "downloaded_on": "2026-12-12",
+    "source": "INGRES (ingres.iith.ac.in)",
+    "notes": "BOM encoding, mislabelled BCM header"
+  }
+]
