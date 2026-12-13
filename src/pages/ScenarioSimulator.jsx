@@ -7,6 +7,7 @@ import SourceReference from "../components/SourceReference";
 import GlossaryTerm from "../components/GlossaryTerm";
 import ExplainModal from "../components/ExplainModal";
 import { getDistricts } from "../services/api";
+import { YEARS, LATEST_YEAR, getYearLabel } from "../config/years";
 
 const getCategory = (stage) => {
   if (stage <= 70) return "Safe";
@@ -23,33 +24,33 @@ const getCategoryColor = (stage) => {
 };
 
 export default function ScenarioSimulator() {
-  const [selectedYear, setSelectedYear] = useState("2025");
-  const districts = getDistricts(selectedYear);
+  const [selectedYear, setSelectedYear] = useState(LATEST_YEAR);
+
+  // Derive districts from API (memoized to avoid mutation)
+  const districts = useMemo(() => getDistricts(selectedYear), [selectedYear]);
 
   const [districtName, setDistrictName] = useState(districts[0]?.name || "");
   const [extractionAdj, setExtractionAdj] = useState(0);
   const [rechargeAdj, setRechargeAdj] = useState(0);
   const [explainTerm, setExplainTerm] = useState(null);
 
-  // Find the base district
-  const base = districts.find((d) => d.name === districtName) || districts[0];
+  // Find the base district (memoized for stable dependency)
+  const base = useMemo(() => {
+    return districts.find((d) => d.name === districtName) || districts[0];
+  }, [districts, districtName]);
 
   const scenario = useMemo(() => {
     if (!base) return {};
 
-    // Base values from CSV (in BCM)
     const baseRecharge = base.recharge_bcm;
     const baseExtraction = base.extraction_bcm;
     const baseExtractable = base.extractable_bcm;
 
-    // Calculate natural discharge based on real data (Recharge - Extractable)
     const naturalDischarge = baseRecharge - baseExtractable;
 
-    // Apply user adjustments
     const newExtraction = baseExtraction * (1 + extractionAdj / 100);
     const newRecharge = baseRecharge * (1 + rechargeAdj / 100);
 
-    // Recalculate extractable based on new recharge
     const newExtractable = Math.max(newRecharge - naturalDischarge, 0.01);
     const newStage = (newExtraction / newExtractable) * 100;
 
@@ -62,7 +63,12 @@ export default function ScenarioSimulator() {
     };
   }, [base, extractionAdj, rechargeAdj]);
 
-  if (!base) return <div>Loading...</div>;
+  if (!base)
+    return (
+      <div className="p-8 text-center text-muted">
+        District data not available for this year.
+      </div>
+    );
 
   const radius = 80;
   const circumference = Math.PI * radius;
@@ -75,22 +81,26 @@ export default function ScenarioSimulator() {
     Math.max(scenario.recharge, scenario.extraction, scenario.extractable) *
     1.2;
 
+  const handleYearChange = (e) => {
+    const newYear = e.target.value;
+    setSelectedYear(newYear);
+    const newDistricts = getDistricts(newYear);
+    setDistrictName(newDistricts[0]?.name || "");
+  };
+
   return (
     <>
       <PageHeader
         title="Scenario Simulator"
-        subtitle={`Explore hypothetical changes in recharge and extraction (${selectedYear}).`}
+        subtitle={`Explore hypothetical changes in recharge and extraction (${getYearLabel(selectedYear)}).`}
         actions={
           <select
             className="input-base w-auto font-medium"
             value={selectedYear}
-            onChange={(e) => {
-              setSelectedYear(e.target.value);
-              setDistrictName(getDistricts(e.target.value)[0]?.name || "");
-            }}>
-            {["2020-21", "2022-23", "2024-25", "2025-26"].map((y) => (
-              <option key={y} value={y}>
-                {y}
+            onChange={handleYearChange}>
+            {YEARS.map((y) => (
+              <option key={y.key} value={y.key}>
+                {y.label}
               </option>
             ))}
           </select>
@@ -304,7 +314,9 @@ export default function ScenarioSimulator() {
             </div>
           </div>
         </div>
-        <SourceReference text={`Baseline: CGWB / INGRES — ${selectedYear}.`} />
+        <SourceReference
+          text={`Baseline: CGWB / INGRES — ${getYearLabel(selectedYear)}.`}
+        />
       </SectionCard>
 
       {explainTerm && (

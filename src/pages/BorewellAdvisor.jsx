@@ -1,186 +1,153 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
 import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
-import GlossaryTerm from "../components/GlossaryTerm";
-import { getDistricts } from "../services/api";
-import { AlertCircle, Droplets, ArrowDownToLine } from "lucide-react";
+import { getDistricts, getTalukas, getUnitTimeline } from "../services/api";
+import { YEARS, LATEST_YEAR, getYearLabel } from "../config/years";
 
 export default function BorewellAdvisor() {
-  const districts = getDistricts("2025-26");
-  const [districtName, setDistrictName] = useState(districts[0]?.name || "");
+  const [selectedYear, setSelectedYear] = useState(LATEST_YEAR);
+  const [districtName, setDistrictName] = useState("");
+  const [unitKey, setUnitKey] = useState("");
 
+  const districts = useMemo(() => getDistricts(selectedYear), [selectedYear]);
   const selectedDistrict =
     districts.find((d) => d.name === districtName) || districts[0];
 
-  // --- Advisory Logic based on District Data ---
-  const getAdvisory = (district) => {
-    if (!district) return null;
+  const talukas = useMemo(() => {
+    if (!selectedDistrict) return [];
+    return getTalukas(selectedDistrict.id, selectedYear);
+  }, [selectedDistrict, selectedYear]);
 
-    // Estimate depth based on the stage and category
-    let baseDepth = 150; // feet
-    if (district.category === "Over-Exploited") baseDepth += 100;
-    else if (district.category === "Critical") baseDepth += 60;
-    else if (district.category === "Semi-Critical") baseDepth += 30;
-    else if (district.category === "Safe") baseDepth -= 20;
+  const selectedTaluka = talukas.find((t) => t.unitKey === unitKey);
+  const timeline = useMemo(() => {
+    if (!unitKey) return [];
+    return getUnitTimeline(unitKey);
+  }, [unitKey]);
 
-    // Adjust for recharge (lower recharge = deeper water)
-    if (district.recharge_bcm < 1.0) baseDepth += 40;
-
-    // Round to nearest 10
-    const depth = Math.round(baseDepth / 10) * 10;
-
-    let yieldForecast = "";
-    let yieldTone = "";
-    if (district.category === "Safe" || district.category === "Semi-Critical") {
-      yieldForecast = "Moderate to Good";
-      yieldTone = "text-safe";
-    } else {
-      yieldForecast = "Low to Moderate";
-      yieldTone = "text-over";
-    }
-
-    return { depth, yieldForecast, yieldTone };
+  const guidance = {
+    Safe: "Safe: Groundwater extraction is within sustainable limits. Standard practices apply, but site-specific assessment is still recommended.",
+    "Semi-Critical":
+      "Semi-Critical: Moderate pressure on groundwater. Consider rainwater harvesting before expanding extraction.",
+    Critical:
+      "Critical: High pressure on groundwater. Significant recharge interventions are needed. A site survey is strongly advised before drilling.",
+    "Over-Exploited":
+      "Over-Exploited: Extraction exceeds safe limits. New borewells are risky. We strongly advise against drilling without a detailed site survey and approval.",
+    Saline:
+      "Saline: Groundwater has high salinity. Quality testing is essential before use.",
   };
-
-  const advisory = getAdvisory(selectedDistrict);
 
   return (
     <>
       <PageHeader
         title="Borewell Advisor"
-        subtitle="Regional groundwater guidance based on official district data."
+        subtitle={`Regional groundwater guidance (${getYearLabel(selectedYear)})`}
+        actions={
+          <select
+            className="input-base w-auto font-medium"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}>
+            {YEARS.map((y) => (
+              <option key={y.key} value={y.key}>
+                {y.label}
+              </option>
+            ))}
+          </select>
+        }
       />
 
       <Disclaimer tone="warning">
-        This is regional groundwater guidance based on district-level data. It
-        is not a site survey, drilling recommendation or guarantee of borewell
-        yield. Always consult a licensed hydrogeologist.
+        This is regional guidance, not a site survey. Borewell success depends
+        on local geology. Check drilling rules and permissions with your local
+        groundwater survey office (GSDA) or district authority before drilling.
       </Disclaimer>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-        {/* Inputs */}
         <SectionCard title="Select Region" className="lg:col-span-1 h-fit">
           <label className="label-sm">District</label>
           <select
-            value={districtName}
-            onChange={(e) => setDistrictName(e.target.value)}
+            value={selectedDistrict?.name || ""}
+            onChange={(e) => {
+              setDistrictName(e.target.value);
+              setUnitKey("");
+            }}
             className="input-base mb-4">
             {districts.map((d) => (
-              <option key={d.name} value={d.name}>
+              <option key={d.id} value={d.name}>
                 {d.name}
               </option>
             ))}
           </select>
 
-          <SourceReference text="CGWB / INGRES — 2025-26 Assessment" />
+          <label className="label-sm">Taluka (Optional)</label>
+          <select
+            value={unitKey}
+            onChange={(e) => setUnitKey(e.target.value)}
+            className="input-base mb-4">
+            <option value="">-- Select a Taluka --</option>
+            {talukas.map((t) => (
+              <option key={t.unitKey} value={t.unitKey}>
+                {t.unitName}
+              </option>
+            ))}
+          </select>
+
+          <SourceReference
+            text={`CGWB / INGRES — ${getYearLabel(selectedYear)}`}
+          />
         </SectionCard>
 
-        {/* Advisory Panel */}
-        <SectionCard title="Advisory & Forecast" className="lg:col-span-2">
+        <SectionCard title="Regional Advisory" className="lg:col-span-2">
           {!selectedDistrict ? (
             <div className="text-center py-10 text-muted text-sm">
               No district selected.
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between mb-6 pb-4 border-b border-border/60">
-                <div>
-                  <h3 className="text-xl font-bold text-ink">
-                    {selectedDistrict.name}
-                  </h3>
-                  <p className="text-sm text-muted">Maharashtra</p>
-                </div>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-ink">
+                  {selectedDistrict.name}
+                </h3>
                 <CategoryBadge category={selectedDistrict.category} />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                {/* Stat 1: Depth */}
-                <div className="p-4 rounded-xl bg-subtle border border-border/50">
-                  <div className="flex items-center gap-2 mb-2">
-                    <ArrowDownToLine className="w-4 h-4 text-teal" />
-                    <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-                      Est. Drill Depth
+              <div className="space-y-4 mb-6">
+                {selectedDistrict.stage !== undefined && (
+                  <div className="p-4 rounded-xl bg-subtle border border-border/50">
+                    <p className="text-xs text-muted uppercase tracking-wider mb-1">
+                      District Stage of Extraction
+                    </p>
+                    <p className="text-2xl font-bold text-ink">
+                      {selectedDistrict.stage}%
                     </p>
                   </div>
-                  <p className="text-2xl font-bold text-ink">
-                    {advisory.depth}{" "}
-                    <span className="text-sm font-medium text-muted">ft</span>
-                  </p>
-                  <p className="text-[11px] text-muted mt-1">
-                    Based on regional stress
-                  </p>
-                </div>
-
-                {/* Stat 2: Yield */}
-                <div className="p-4 rounded-xl bg-subtle border border-border/50">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Droplets className="w-4 h-4 text-cyan" />
-                    <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-                      Yield Forecast
-                    </p>
-                  </div>
-                  <p className={`text-xl font-bold ${advisory.yieldTone}`}>
-                    {advisory.yieldForecast}
-                  </p>
-                  <p className="text-[11px] text-muted mt-1">
-                    Based on extraction pressure
-                  </p>
-                </div>
-
-                {/* Stat 3: Stage */}
-                <div className="p-4 rounded-xl bg-subtle border border-border/50">
-                  <div className="flex items-center gap-2 mb-2">
-                    <AlertCircle className="w-4 h-4 text-semcritical" />
-                    <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-                      <GlossaryTerm term="Stage of Extraction">
-                        Stage
-                      </GlossaryTerm>
-                    </p>
-                  </div>
-                  <p className="text-2xl font-bold text-ink">
-                    {selectedDistrict.stage}%
-                  </p>
-                  <p className="text-[11px] text-muted mt-1">
-                    Regional extraction level
+                )}
+                <div className="rounded-xl border border-border p-5 bg-white">
+                  <p className="text-sm text-ink leading-relaxed">
+                    {guidance[selectedDistrict.category]}
                   </p>
                 </div>
               </div>
 
-              {/* Guidance Text */}
-              <div className="rounded-xl border border-border p-5 bg-white shadow-sm">
-                <h4 className="text-sm font-bold text-ink mb-2">
-                  Regional Verdict
-                </h4>
-                <p className="text-sm text-ink leading-relaxed">
-                  {selectedDistrict.category === "Safe" ||
-                  selectedDistrict.category === "Semi-Critical" ? (
-                    <>
-                      The groundwater situation in{" "}
-                      <strong>{selectedDistrict.name}</strong> is relatively
-                      stable. Standard drilling practices apply. However, ensure
-                      proper rainwater harvesting structures are built on-site
-                      to maintain this balance.
-                    </>
-                  ) : (
-                    <>
-                      The groundwater situation in{" "}
-                      <strong>{selectedDistrict.name}</strong> is under high
-                      stress. We strongly advise against drilling a new borewell
-                      without a site-specific geological survey. Consider
-                      exploring deeper aquifers or alternative water sources.
-                    </>
-                  )}
-                </p>
-              </div>
-
-              <p className="text-xs text-muted mt-4">
-                Limitations: This advisory reflects district averages and does
-                not account for local geology, fracture zones, or water quality.
-                Verify all information with a licensed hydrogeologist.
-              </p>
+              {selectedTaluka && (
+                <div className="border-t border-border/60 pt-4">
+                  <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
+                    {selectedTaluka.unitName} Timeline
+                  </p>
+                  <div className="space-y-2">
+                    {timeline.map((t) => (
+                      <div
+                        key={t.year}
+                        className="flex justify-between items-center text-sm p-2 rounded-lg bg-subtle/50">
+                        <span className="text-ink font-medium">{t.year}</span>
+                        <CategoryBadge category={t.category} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </SectionCard>

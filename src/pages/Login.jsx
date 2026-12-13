@@ -29,13 +29,19 @@ export default function Login() {
         <h1 className="text-3xl font-bold text-ink tracking-tight">
           Hydro<span className="text-teal">Assist</span>
         </h1>
-        <p className="text-sm text-muted mt-1">Groundwater Intelligence for Maharashtra</p>
+        <p className="text-sm text-muted mt-1">
+          Groundwater Intelligence for Maharashtra
+        </p>
       </div>
 
       {/* Login Card */}
       <div className="card w-full max-w-md p-8">
-        <h2 className="text-xl font-semibold text-ink">Sign in to HydroAssist</h2>
-        <p className="text-sm text-muted mt-1 mb-6">Access saved districts and advanced features</p>
+        <h2 className="text-xl font-semibold text-ink">
+          Sign in to HydroAssist
+        </h2>
+        <p className="text-sm text-muted mt-1 mb-6">
+          Access saved districts and advanced features
+        </p>
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
@@ -75,24 +81,40 @@ export default function Login() {
             <div className="w-full border-t border-border"></div>
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="bg-white px-3 text-muted">Demo accounts (mock auth — click to use)</span>
+            <span className="bg-white px-3 text-muted">
+              Demo accounts (click to use)
+            </span>
           </div>
         </div>
 
         {/* Demo Accounts List */}
         <div className="space-y-2">
           {[
-            { role: "Guest", label: "Guest User", color: "bg-subtle text-muted" },
-            { role: "User", label: "Ravi Patil", color: "bg-aqua/10 text-teal" },
-            { role: "Admin", label: "Admin Officer", color: "bg-teal/10 text-teal" },
+            {
+              role: "Guest",
+              label: "Guest User",
+              color: "bg-subtle text-muted",
+            },
+            {
+              role: "User",
+              label: "Ravi Patil",
+              color: "bg-aqua/10 text-teal",
+            },
+            {
+              role: "Admin",
+              label: "Admin Officer",
+              color: "bg-teal/10 text-teal",
+            },
           ].map((account) => (
             <button
               key={account.role}
               onClick={() => handleDemoLogin(account.role)}
-              className="w-full flex items-center justify-between p-3 rounded-xl border border-border hover:border-teal hover:bg-subtle/30 transition-all text-left"
-            >
-              <span className="text-sm font-medium text-ink">{account.label}</span>
-              <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md ${account.color}`}>
+              className="w-full flex items-center justify-between p-3 rounded-xl border border-border hover:border-teal hover:bg-subtle/30 transition-all text-left">
+              <span className="text-sm font-medium text-ink">
+                {account.label}
+              </span>
+              <span
+                className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md ${account.color}`}>
                 {account.role}
               </span>
             </button>

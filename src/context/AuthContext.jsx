@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState } from "react";
 
 const AuthContext = createContext(null);
@@ -11,8 +12,7 @@ const demoUsers = {
 };
 
 export function AuthProvider({ children }) {
-  // null means logged out. Restored from sessionStorage so a page reload
-  // does not log the person out (mock auth only).
+  // does not log the person out (demo auth only).
   const [user, setUser] = useState(() => {
     try {
       const saved = sessionStorage.getItem(STORAGE_KEY);

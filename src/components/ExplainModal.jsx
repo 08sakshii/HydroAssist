@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
-import GlossaryTerm from "./GlossaryTerm";
 
 export default function ExplainModal({ term, onClose }) {
   // Handle Escape key
@@ -31,7 +30,9 @@ export default function ExplainModal({ term, onClose }) {
             <span className="w-2 h-2 rounded-full bg-aqua"></span>
             Explain: {term}
           </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-border/50 transition-colors">
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-border/50 transition-colors">
             <X className="w-5 h-5 text-muted" />
           </button>
         </div>

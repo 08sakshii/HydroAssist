@@ -14,7 +14,6 @@ import PageHeader from "../components/PageHeader";
 import {
   getDistricts,
   getAreaOfFocus,
-  getTalukas,
   getUnitCategoryCounts,
 } from "../services/api";
 
@@ -25,7 +24,7 @@ const suggested = [
   "Explain stage of groundwater extraction.",
 ];
 
-function mockReply(question) {
+function generateReply(question) {
   const q = question.toLowerCase();
 
   // 1. Over-Exploited / Area of Focus Query
@@ -83,9 +82,6 @@ function mockReply(question) {
     q.includes("kopargaon")
   ) {
     const oeUnits = getAreaOfFocus("2025");
-    // Also check all talukas in case it's not OE
-    const allUnits = oeUnits; // For simplicity, we only look up OE units
-
     const found = oeUnits.find((u) => q.includes(u.unitName.toLowerCase()));
     if (found) {
       return {
@@ -148,6 +144,11 @@ function mockReply(question) {
   };
 }
 
+// Check browser support once (outside the component)
+const isVoiceSupported =
+  typeof window !== "undefined" &&
+  (window.SpeechRecognition || window.webkitSpeechRecognition);
+
 export default function Assistant() {
   const { i18n } = useTranslation();
   const [messages, setMessages] = useState([]);
@@ -167,12 +168,11 @@ export default function Assistant() {
   }, [messages, loading]);
 
   useEffect(() => {
+    // Do not set state inside the effect. If unsupported, the button is disabled via isVoiceSupported.
+    if (!isVoiceSupported) return;
+
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceError("Voice input requires Chrome or Edge.");
-      return;
-    }
     const recognition = new SpeechRecognition();
     recognition.continuous = false;
     recognition.interimResults = true;
@@ -214,6 +214,10 @@ export default function Assistant() {
   }, [i18n.language]);
 
   const toggleListening = () => {
+    if (!isVoiceSupported) {
+      setVoiceError("Voice input requires Chrome or Edge.");
+      return;
+    }
     if (isListening) recognitionRef.current?.stop();
     else {
       setVoiceError("");
@@ -230,7 +234,7 @@ export default function Assistant() {
     setInput("");
     setLoading(true);
     setTimeout(() => {
-      setMessages((m) => [...m, { role: "assistant", ...mockReply(q) }]);
+      setMessages((m) => [...m, { role: "assistant", ...generateReply(q) }]);
       setLoading(false);
     }, 600);
   };
@@ -366,7 +370,7 @@ export default function Assistant() {
       <div className="flex-shrink-0 card p-2 flex items-center gap-2 shadow-sm relative">
         <button
           onClick={toggleListening}
-          disabled={voiceError.includes("requires Chrome")}
+          disabled={!isVoiceSupported}
           className={`p-3 rounded-xl transition-all flex items-center gap-2 ${isListening ? "bg-over/10 text-over animate-pulse" : "text-muted hover:bg-subtle hover:text-teal disabled:opacity-50 disabled:cursor-not-allowed"}`}
           aria-label={isListening ? "Stop listening" : "Start voice input"}>
           {isListening ? (
