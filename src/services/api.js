@@ -190,10 +190,13 @@ export function getTalukas(districtId, yearKey = LATEST_YEAR) {
   );
 }
 
-// UPDATED: Only return Over-Exploited units
 export function getAreaOfFocus(yearKey = LATEST_YEAR) {
   return TALUKA_DATA.filter(
-    (t) => t.year === yearKey && t.category === "Over-Exploited",
+    (t) =>
+      t.year === yearKey &&
+      (t.category === "Critical" ||
+        t.category === "Over-Exploited" ||
+        t.category === "Saline"),
   );
 }
 

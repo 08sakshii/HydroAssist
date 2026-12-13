@@ -24,6 +24,9 @@ export default function Dashboard() {
   const [hoveredDistrict, setHoveredDistrict] = useState(null);
   const [talukaSort, setTalukaSort] = useState("severity");
 
+  // NEW: State to toggle Critical/Saline visibility
+  const [showAllFocus, setShowAllFocus] = useState(false);
+
   const currentDistricts = useMemo(
     () => getDistricts(selectedYear),
     [selectedYear],
@@ -36,10 +39,18 @@ export default function Dashboard() {
     () => getUnitCategoryCounts(selectedYear),
     [selectedYear],
   );
-  const focusUnits = useMemo(
+
+  // Fetch all focus units (OE + Critical + Saline)
+  const allFocusUnits = useMemo(
     () => getAreaOfFocus(selectedYear),
     [selectedYear],
   );
+
+  // Filter based on the checkbox
+  const displayFocusUnits = useMemo(() => {
+    if (showAllFocus) return allFocusUnits;
+    return allFocusUnits.filter((u) => u.category === "Over-Exploited");
+  }, [allFocusUnits, showAllFocus]);
 
   const selectedDistrict = useMemo(() => {
     if (!selectedDistrictName) return null;
@@ -99,7 +110,6 @@ export default function Dashboard() {
 
   const resourceSummary = useMemo(() => {
     const hasData = stateSummary.recharge_bcm !== null;
-
     return [
       {
         label: "Annual Rainfall",
@@ -219,7 +229,6 @@ export default function Dashboard() {
                     : "Hover Preview"}
                 </span>
               </div>
-
               <dl className="space-y-3 text-sm mb-6">
                 <div className="flex justify-between">
                   <dt className="text-muted">
@@ -260,7 +269,6 @@ export default function Dashboard() {
                   </dd>
                 </div>
               </dl>
-
               <div className="border-t border-border/60 pt-4">
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs font-semibold text-muted uppercase tracking-wider">
@@ -274,7 +282,6 @@ export default function Dashboard() {
                     <option value="alpha">Sort: A-Z</option>
                   </select>
                 </div>
-
                 <div className="max-h-[250px] overflow-y-auto pr-2 space-y-2">
                   {talukas.length === 0 ? (
                     <p className="text-xs text-muted">
@@ -315,17 +322,33 @@ export default function Dashboard() {
                   available at the district level.
                 </p>
               </div>
-
               <SourceReference text="District-level numeric values. Taluka-level category only." />
             </>
           )}
         </SectionCard>
       </div>
 
+      {/* UPDATED: Area of Focus with Checkbox */}
       <SectionCard
-        title={`Area of Focus: Over-Exploited Units (${getYearLabel(selectedYear)})`}
-        subtitle="The most critical category. These units use more water than can be replenished."
+        title={`Area of Focus (${getYearLabel(selectedYear)})`}
+        subtitle="Units requiring attention."
         className="mb-6">
+        {/* Checkbox to toggle Critical/Saline */}
+        <div className="flex items-center gap-2 mb-4">
+          <input
+            type="checkbox"
+            id="showAllFocus"
+            className="w-4 h-4 text-teal rounded border-border focus:ring-teal cursor-pointer"
+            checked={showAllFocus}
+            onChange={(e) => setShowAllFocus(e.target.checked)}
+          />
+          <label
+            htmlFor="showAllFocus"
+            className="text-sm text-ink cursor-pointer select-none">
+            Include Critical and Saline units (early warning signs)
+          </label>
+        </div>
+
         <div className="overflow-x-auto -mx-6 px-6 max-h-[400px] overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-white">
@@ -340,7 +363,7 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {focusUnits.map((u) => (
+              {displayFocusUnits.map((u) => (
                 <tr
                   key={u.unitKey}
                   className="border-b border-border/60 hover:bg-subtle/30 transition-colors">
