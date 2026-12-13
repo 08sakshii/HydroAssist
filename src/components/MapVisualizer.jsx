@@ -26,17 +26,15 @@ const norm = (s) =>
     .toLowerCase()
     .replace(/[^a-z]/g, "");
 
-// THIS IS THE CRUCIAL FIX
-// It maps the names in the GeoJSON file to the clean names in your CSV
+// Map GeoJSON names to modern data names for internal matching
 const geoAliases = {
   aurangabad: "chhatrapatisambhajinagar",
   osmanabad: "dharashiv",
   ahmednagar: "ahilyanagar",
-  ahmadnagar: "ahilyanagar", // catch spelling variations
-  yawatmal: "yavatmal", // catch spelling variations
-  mumbaisub: "mumbaisuburban", // catch the shortened name
+  ahmadnagar: "ahilyanagar",
 };
 
+// Map GeoJSON names to short, clean display labels for the map
 const displayAliases = {
   aurangabad: "Chh. Sambhajinagar",
   osmanabad: "Dharashiv",
@@ -60,7 +58,7 @@ export default function MapVisualizer({
     zoom: 1,
   });
 
-  // Create a normalized lookup of the data
+  // Build a lookup from the passed-in data
   const lookup = new Map(data?.map((d) => [norm(d.name), d]) || []);
 
   const getDistrictData = (geoName) => {
@@ -83,24 +81,17 @@ export default function MapVisualizer({
         width={800}
         height={500}
         style={{ width: "100%", height: "100%", display: "block" }}>
-        <ZoomableGroup
-          zoom={position.zoom}
-          center={position.coordinates}
-          minZoom={1}
-          maxZoom={8}
-          onMoveEnd={(pos) => setPosition(pos)}>
+        <ZoomableGroup zoom={position.zoom} center={position.coordinates}>
           <Geographies geography={geoData}>
             {({ geographies }) =>
               geographies.map((geo) => {
                 const rawName = getGeoName(geo);
                 const district = getDistrictData(rawName);
-
-                // FIX: Ensure fill is NEVER undefined
+                // Ensure fill is NEVER undefined
                 const fillColor =
                   district && categoryColors[district.category]
                     ? categoryColors[district.category]
                     : NO_DATA_COLOR;
-
                 const isSelected =
                   district && district.name === selectedDistrictId;
 
@@ -186,11 +177,7 @@ export default function MapVisualizer({
       {/* Tooltip */}
       {hovered && (
         <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-sm border border-border p-3 rounded-lg shadow-lg pointer-events-none z-10 text-sm">
-          <p className="font-semibold text-ink">
-            {norm(hovered) === "aurangabad"
-              ? "Chhatrapati Sambhajinagar"
-              : getDisplayName(hovered)}
-          </p>
+          <p className="font-semibold text-ink">{getDisplayName(hovered)}</p>
           {(() => {
             const d = getDistrictData(hovered);
             if (!d)
@@ -208,6 +195,28 @@ export default function MapVisualizer({
           })()}
         </div>
       )}
+
+      {/* Legend (Restored) */}
+      <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-x-4 gap-y-2 bg-white/95 backdrop-blur-sm p-3 rounded-lg border border-border shadow-sm">
+        {Object.entries(categoryColors).map(([name, color]) => (
+          <div
+            key={name}
+            className="flex items-center gap-1.5 text-xs text-muted">
+            <span
+              className="w-3 h-3 rounded-sm"
+              style={{ backgroundColor: color }}
+            />
+            <span>{name}</span>
+          </div>
+        ))}
+        <div className="flex items-center gap-1.5 text-xs text-muted">
+          <span
+            className="w-3 h-3 rounded-sm"
+            style={{ backgroundColor: NO_DATA_COLOR }}
+          />
+          <span>No Data</span>
+        </div>
+      </div>
     </div>
   );
 }

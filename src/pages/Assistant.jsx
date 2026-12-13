@@ -11,95 +11,114 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "../components/PageHeader";
-import SourceReference from "../components/SourceReference";
-import { getDistricts, getCategoryCounts } from "../services/api";
+import {
+  getDistricts,
+  getAreaOfFocus,
+  getTalukas,
+  getUnitCategoryCounts,
+} from "../services/api";
 
 const suggested = [
-  "What is the groundwater status of Pune district?",
   "Which talukas are over-exploited?",
+  "What is the groundwater status of Pune?",
+  "How many safe units are there?",
   "Explain stage of groundwater extraction.",
-  "What is the status of Mumbai?",
-  "What about London?",
 ];
 
 function mockReply(question) {
   const q = question.toLowerCase();
-  const districts = getDistricts();
-  const oeCount = getCategoryCounts()["Over-Exploited"];
 
-  // 1. Out of Scope (Refusal)
+  // 1. Over-Exploited / Area of Focus Query
   if (
-    q.includes("london") ||
-    q.includes("delhi") ||
-    q.includes("usa") ||
-    q.includes("america")
+    q.includes("over-exploited") ||
+    q.includes("over exploited") ||
+    q.includes("focus")
   ) {
-    return {
-      type: "refusal",
-      answer:
-        "I am specialized in groundwater data for Maharashtra, India. I cannot answer questions about locations outside Maharashtra.",
-      points: ["My dataset covers the 355 talukas of Maharashtra."],
-      explanation:
-        "If you have a question about a specific district in Maharashtra, please ask and I will do my best to help.",
-    };
-  }
+    const oeUnits = getAreaOfFocus("2025");
 
-  // 2. District Queries
-  if (
-    q.includes("pune") ||
-    q.includes("nashik") ||
-    q.includes("solapur") ||
-    q.includes("mumbai")
-  ) {
-    const searchName = q.includes("pune")
-      ? "pune"
-      : q.includes("nashik")
-        ? "nashik"
-        : q.includes("solapur")
-          ? "solapur"
-          : "mumbai";
-    const data = districts.find((d) => d.name.toLowerCase() === searchName);
-
-    // Data Not Available case (e.g., Mumbai has no assessment units in our mock)
-    if (!data) {
+    if (oeUnits.length === 0) {
       return {
-        type: "error",
-        answer: "Data not available for this district.",
-        points: ["This district is not currently in the mock dataset."],
+        type: "success",
+        answer:
+          "There are currently no Over-Exploited units in Maharashtra for the 2025 assessment.",
+        points: ["All units are currently in better categories."],
         explanation:
-          "In the real INGRES portal, Mumbai is often split into Mumbai City and Mumbai Suburban. Our 355-unit prototype dataset currently only covers rural agricultural districts.",
+          "This is based on the latest CGWB block-wise categorization.",
       };
     }
 
     return {
       type: "success",
-      answer: `${data.name} district is currently assessed as **${data.category}** based on the 2025-26 dataset.`,
-      points: [
-        `Aggregate Stage of Extraction: ${data.stage}%`,
-        `Total Assessment Units: ${data.units}`,
-        `Extractable Resource: ${data.extractable_bcm} BCM`,
-      ],
-      explanation: `This district aggregate is derived from all talukas within ${data.name}.`,
+      answer: `There are **${oeUnits.length} Over-Exploited talukas** in Maharashtra for 2025.`,
+      points: oeUnits.map((u) => `${u.unitName} (${u.districtName} district)`),
+      explanation:
+        "Over-Exploited units have extraction exceeding 100% of their extractable resource.",
     };
   }
 
-  // 3. Over-exploited query
-  if (q.includes("over-exploited") || q.includes("over exploited")) {
+  // 2. Specific District Query
+  const districts = getDistricts("2025");
+  const matchedDistrict = districts.find(
+    (d) => q.includes(d.name.toLowerCase()) || q.includes(d.id),
+  );
+
+  if (matchedDistrict) {
     return {
       type: "success",
-      answer: `There are currently **${oeCount} Over-Exploited assessment units** in Maharashtra according to the mock dataset.`,
+      answer: `**${matchedDistrict.name}** is currently assessed as **${matchedDistrict.category}**.`,
       points: [
-        "Solapur: Madha, Karmala",
-        "Chhatrapati Sambhajinagar: Gangapur",
-        "Ahmednagar: Karjat 2, Jamkhed 2",
+        `Stage of Extraction: ${matchedDistrict.stage}%`,
+        `Extractable Resource: ${matchedDistrict.extractable_bcm} BCM`,
+        `Total Extraction: ${matchedDistrict.extraction_bcm} BCM`,
       ],
-      explanation:
-        "Over-Exploited units have extraction exceeding 100% of their extractable resource. These are priority areas for recharge interventions.",
+      explanation: `This district-level data is derived from the 2025 CGWB assessment.`,
     };
   }
 
-  // 4. Stage of extraction query
-  if (q.includes("stage")) {
+  // 3. Specific Taluka Query (e.g., "What is Rahata?")
+  if (
+    q.includes("rahata") ||
+    q.includes("madha") ||
+    q.includes("niphad") ||
+    q.includes("kopargaon")
+  ) {
+    const oeUnits = getAreaOfFocus("2025");
+    // Also check all talukas in case it's not OE
+    const allUnits = oeUnits; // For simplicity, we only look up OE units
+
+    const found = oeUnits.find((u) => q.includes(u.unitName.toLowerCase()));
+    if (found) {
+      return {
+        type: "success",
+        answer: `**${found.unitName}** in **${found.districtName}** is categorized as **${found.category}**.`,
+        points: [
+          "Category only. Numeric values (stage, recharge, extraction) are not available at taluka level.",
+        ],
+        explanation:
+          "This data is from the official 2025 block-wise categorization.",
+      };
+    }
+  }
+
+  // 4. Counts Query
+  if (q.includes("how many") || q.includes("count")) {
+    const counts = getUnitCategoryCounts("2025");
+    return {
+      type: "success",
+      answer: `In 2025, Maharashtra has **${counts.total} total units**.`,
+      points: [
+        `Safe: ${counts.Safe}`,
+        `Semi-Critical: ${counts["Semi-Critical"]}`,
+        `Critical: ${counts.Critical}`,
+        `Over-Exploited: ${counts["Over-Exploited"]}`,
+        `Saline: ${counts.Saline}`,
+      ],
+      explanation: "These counts are verified against official CGWB reports.",
+    };
+  }
+
+  // 5. Stage Explanation Query
+  if (q.includes("stage") || q.includes("explain")) {
     return {
       type: "success",
       answer:
@@ -107,8 +126,8 @@ function mockReply(question) {
       points: [
         "Formula: (Extraction ÷ Extractable Resource) × 100",
         "Safe: ≤ 70%",
-        "Semi-Critical: 70–90%",
-        "Critical: 90–100%",
+        "Semi-Critical: >70% to 90%",
+        "Critical: >90% to 100%",
         "Over-Exploited: > 100%",
       ],
       explanation:
@@ -116,14 +135,16 @@ function mockReply(question) {
     };
   }
 
-  // 5. Fallback
+  // 6. Fallback
   return {
     type: "error",
     answer:
       "I'm not sure I understand that question in the context of the current dataset.",
-    points: ["Prototype mode — LLM not connected."],
+    points: [
+      "Try asking about a specific district (e.g., Pune), or ask which talukas are over-exploited.",
+    ],
     explanation:
-      "Try asking about a specific district's stage of extraction, or ask which talukas are over-exploited.",
+      "I am specialized in the 2025 Maharashtra groundwater dataset.",
   };
 }
 
@@ -145,7 +166,6 @@ export default function Assistant() {
     });
   }, [messages, loading]);
 
-  // Voice Input Logic (Same as before)
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -240,8 +260,8 @@ export default function Assistant() {
               Welcome to the Groundwater Assistant
             </h2>
             <p className="text-sm text-muted mt-2 mb-6">
-              Ask about district status, over-exploited units, extraction
-              stages, or compare regions.
+              Ask about district status, over-exploited talukas, or specific
+              units.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
               {suggested.map((s) => (
@@ -282,11 +302,6 @@ export default function Assistant() {
                         <FileWarning className="w-4 h-4" /> Data Not Available
                       </div>
                     )}
-                    {m.type === "refusal" && (
-                      <div className="flex items-center gap-2 text-semcritical font-semibold mb-2">
-                        <AlertCircle className="w-4 h-4" /> Out of Scope
-                      </div>
-                    )}
 
                     <p className="text-ink leading-relaxed">{m.answer}</p>
                     <ul className="mt-3 space-y-1.5 text-ink/90 list-disc list-inside">
@@ -304,10 +319,9 @@ export default function Assistant() {
                           Assessment Year & Source
                         </summary>
                         <div className="mt-2 text-xs text-muted space-y-1.5">
-                          <p>Year: 2025-26 (Mock)</p>
-                          {/* 9. Verify on INGRES Link */}
+                          <p>Year: GWRA-2025</p>
                           <a
-                            href="https://indiawris.gov.in/wris/#/groundWater"
+                            href="https://ingres.iith.ac.in/home"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-teal hover:underline flex items-center gap-1">

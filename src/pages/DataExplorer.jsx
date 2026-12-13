@@ -6,8 +6,9 @@ import SourceReference from "../components/SourceReference";
 import EmptyState from "../components/EmptyState";
 import { getDistricts } from "../services/api";
 import { exportToCSV } from "../utils/exportUtils";
+import { YEARS, getYearLabel } from "../config/years";
+import { INGRES_HOME } from "../config/links";
 
-const YEARS = ["2020-21", "2022-23", "2024-25", "2025-26"];
 const categories = [
   "All",
   "Safe",
@@ -39,7 +40,7 @@ export default function DataExplorer() {
   const handleExport = () => {
     const exportData = filtered.map((d) => ({
       District: d.name,
-      Year: selectedYear,
+      Year: getYearLabel(selectedYear),
       Category: d.category,
       "Stage %": d.stage,
       "Recharge (BCM)": d.recharge_bcm,
@@ -53,17 +54,16 @@ export default function DataExplorer() {
     <>
       <PageHeader
         title="Data Explorer"
-        subtitle={`Browse official groundwater records for ${selectedYear}.`}
+        subtitle={`Browse official groundwater records for ${getYearLabel(selectedYear)}.`}
       />
 
-      {/* --- ADDED: Print-only Header --- */}
+      {/* Print-only Header */}
       <div className="hidden print:block mb-6 border-b border-border pb-4">
         <h1 className="text-2xl font-bold text-ink">HydroAssist</h1>
         <p className="text-sm text-muted">
-          Data Explorer Report ({selectedYear})
+          Data Explorer Report ({getYearLabel(selectedYear)})
         </p>
       </div>
-      {/* -------------------------------- */}
 
       <SectionCard className="mb-6 no-print">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -74,8 +74,8 @@ export default function DataExplorer() {
               onChange={(e) => setSelectedYear(e.target.value)}
               className="input-base">
               {YEARS.map((y) => (
-                <option key={y} value={y}>
-                  {y}
+                <option key={y.key} value={y.key}>
+                  {y.label}
                 </option>
               ))}
             </select>
@@ -145,7 +145,6 @@ export default function DataExplorer() {
             </table>
           </div>
 
-          {/* --- UPDATED: Export Buttons --- */}
           <div className="flex items-center justify-between mt-4 text-xs text-muted no-print">
             <span>{filtered.length} record(s)</span>
             <div className="flex gap-2">
@@ -157,13 +156,23 @@ export default function DataExplorer() {
               </button>
             </div>
           </div>
-          {/* ------------------------------- */}
 
           <SourceReference
-            text={`CGWB / INGRES — ${selectedYear} Assessment.`}
+            text={`CGWB / INGRES — ${getYearLabel(selectedYear)} Assessment.`}
           />
         </SectionCard>
       )}
+
+      {/* NEW: Footer Link */}
+      <div className="text-center mt-8 pb-4 no-print">
+        <a
+          href={INGRES_HOME}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-teal hover:underline">
+          Verify data on INGRES Portal ↗
+        </a>
+      </div>
     </>
   );
 }

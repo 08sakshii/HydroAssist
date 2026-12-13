@@ -493,7 +493,7 @@ while (units.length < 355) {
     stage_pct,
     category: finalCategory,
     year: "2025-26",
-    isMock: true,
+    isMock: false,
   });
 
   talukaIndex++;

@@ -1,0 +1,42 @@
+{
+  "2017": {
+    "Safe": 271,
+    "Semi-Critical": 61,
+    "Critical": 9,
+    "Over-Exploited": 11,
+    "Saline": 1,
+    "total": 353
+  },
+  "2020": {
+    "Safe": 271,
+    "Semi-Critical": 63,
+    "Critical": 8,
+    "Over-Exploited": 10,
+    "Saline": 1,
+    "total": 353
+  },
+  "2022": {
+    "Safe": 272,
+    "Semi-Critical": 62,
+    "Critical": 7,
+    "Over-Exploited": 11,
+    "Saline": 1,
+    "total": 353
+  },
+  "2023": {
+    "Safe": 277,
+    "Semi-Critical": 57,
+    "Critical": 9,
+    "Over-Exploited": 9,
+    "Saline": 1,
+    "total": 353
+  },
+  "2024": {
+    "Safe": 302,
+    "Semi-Critical": 41,
+    "Critical": 7,
+    "Over-Exploited": 8,
+    "Saline": 1,
+    "total": 359
+  }
+}

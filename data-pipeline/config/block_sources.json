@@ -1,0 +1,38 @@
+[
+  {
+    "file": "blocks_2017.txt",
+    "assessment_year_label": "2017",
+    "downloaded_on": "2025-12-12",
+    "source_url": "CGWB"
+  },
+  {
+    "file": "blocks_2020.txt",
+    "assessment_year_label": "2020",
+    "downloaded_on": "2025-12-12",
+    "source_url": "CGWB"
+  },
+  {
+    "file": "blocks_2022.txt",
+    "assessment_year_label": "2022",
+    "downloaded_on": "2025-12-12",
+    "source_url": "CGWB"
+  },
+  {
+    "file": "blocks_2023.txt",
+    "assessment_year_label": "2023",
+    "downloaded_on": "2025-12-12",
+    "source_url": "CGWB"
+  },
+  {
+    "file": "blocks_2024.txt",
+    "assessment_year_label": "2024",
+    "downloaded_on": "2025-12-12",
+    "source_url": "CGWB"
+  },
+  {
+    "file": "blocks_2025.txt",
+    "assessment_year_label": "2025",
+    "downloaded_on": "2025-12-12",
+    "source_url": "CGWB"
+  }
+]

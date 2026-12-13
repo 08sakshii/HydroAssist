@@ -1,6 +1,6 @@
 # Data Pipeline Report
 
-**Run Date:** 2026-12-12 09:41:48
+**Run Date:** 2026-12-13 10:52:22
 
 **Status:** PASS
 
@@ -29,4 +29,4 @@
 - 'Mumbai' in the source maps to 'Mumbai City'.
 
 ## Warnings / Issues Found
-- No hard errors or warnings found during parsing.
+- [HARD ERROR] mh_gw_2023.csv: Unknown districts: {'Yavatmal'}
