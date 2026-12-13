@@ -1,42 +1,42 @@
 [
   {
     "file": "mh_gw_2020.csv",
-    "assessment_year_label": "2020-21",
-    "portal_label_exact": "2020-21",
+    "assessment_year_label": "2020",
+    "portal_label_exact": "2020",
     "downloaded_on": "2025-12-12",
     "source": "INGRES",
-    "notes": ""
+    "notes": "Contents verified against CGWB 2020 state totals (54.99% stage)"
   },
   {
     "file": "mh_gw_2022.csv",
-    "assessment_year_label": "2022-23",
-    "portal_label_exact": "2022-23",
+    "assessment_year_label": "2022",
+    "portal_label_exact": "2022",
     "downloaded_on": "2025-12-12",
     "source": "INGRES",
     "notes": ""
   },
   {
     "file": "mh_gw_2023.csv",
-    "assessment_year_label": "2023-24",
-    "portal_label_exact": "2023-24",
+    "assessment_year_label": "2023",
+    "portal_label_exact": "2023",
     "downloaded_on": "2025-12-12",
     "source": "INGRES",
-    "notes": "Extracted from CGWB 2023 report"
+    "notes": "Manually transcribed from CGWB 2023 report"
   },
   {
     "file": "mh_gw_2024.csv",
-    "assessment_year_label": "2024-25",
-    "portal_label_exact": "2024-25",
+    "assessment_year_label": "2024",
+    "portal_label_exact": "2024",
     "downloaded_on": "2025-12-12",
     "source": "INGRES",
-    "notes": ""
+    "notes": "Contents verified against CGWB 2024 state totals (52.99% stage). File was originally misnamed."
   },
   {
     "file": "mh_gw_2025.csv",
-    "assessment_year_label": "2025-26",
-    "portal_label_exact": "2025-26",
+    "assessment_year_label": "2025",
+    "portal_label_exact": "2025",
     "downloaded_on": "2025-12-12",
     "source": "INGRES",
-    "notes": ""
+    "notes": "Not yet verified against CGWB Jan 2026 press release"
   }
 ]

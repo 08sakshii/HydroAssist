@@ -49,11 +49,15 @@ def get_category(stage, thresholds):
     return "Over-Exploited"
 
 def process_file(filepath, source_meta, names_df, settings, log_issues):
+    print(f"  Processing: {filepath.name}")
+
     with open(filepath, "rb") as f:
         file_hash = hashlib.sha256(f.read()).hexdigest()
 
     df_raw = pd.read_csv(filepath, dtype=str, encoding="utf-8-sig")
+    
     if len(df_raw.columns) != 16:
+        print(f"    SKIP: {filepath.name} has {len(df_raw.columns)} columns (expected 16)")
         log_issues.append(f"[HARD ERROR] {filepath.name}: Expected 16 columns, found {len(df_raw.columns)}")
         return None, None, None
 
@@ -68,6 +72,7 @@ def process_file(filepath, source_meta, names_df, settings, log_issues):
         df_dist[col] = pd.to_numeric(df_dist[col], errors="coerce")
     
     if df_dist[NUM_COLS].isna().any().any():
+        print(f"    SKIP: {filepath.name} has non-numeric values")
         log_issues.append(f"[HARD ERROR] {filepath.name}: Non-numeric values found.")
         df_dist = df_dist.dropna(subset=NUM_COLS)
 
@@ -76,6 +81,7 @@ def process_file(filepath, source_meta, names_df, settings, log_issues):
     
     unknown = set(df_dist["district_source_name"]) - set(names_df["source_name"])
     if unknown:
+        print(f"    SKIP: {filepath.name} has unknown districts: {unknown}")
         log_issues.append(f"[HARD ERROR] {filepath.name}: Unknown districts: {unknown}")
         return None, None, None
 
@@ -96,10 +102,12 @@ def process_file(filepath, source_meta, names_df, settings, log_issues):
     df_dist["domestic_allocation_target_year"] = "2025" if "2025" in filepath.name else "2030"
     df_dist["flags"] = ""
 
+    print(f"    OK: {len(df_dist)} districts processed")
     return df_dist, df_tot, file_hash
 
 def main():
     sources, settings, names_df = load_configs()
+    print(f"DEBUG: Loaded {len(sources)} sources: {[s['file'] for s in sources]}")
     check_todo_gate(sources)
     
     all_districts = []
@@ -110,11 +118,13 @@ def main():
     for src in sources:
         filepath = RAW_DIR / src["file"]
         if not filepath.exists():
+            print(f"[WARN] Missing raw file: {filepath.name}")
             issues.append(f"[WARN] Missing raw file: {filepath.name}")
             continue
         
         df_dist, df_tot, file_hash = process_file(filepath, src, names_df, settings, issues)
-        if df_dist is None: continue
+        if df_dist is None: 
+            continue
         
         all_districts.append(df_dist)
         
