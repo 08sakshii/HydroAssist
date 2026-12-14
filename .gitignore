@@ -1,5 +1,6 @@
 # Node / React
 node_modules/
+server/node_modules/
 dist/
 build/
 
@@ -12,6 +13,7 @@ target/
 .env
 *.env
 application-local.properties
+server/.env
 
 # IDE and OS
 .idea/
@@ -23,7 +25,18 @@ Thumbs.db
 __pycache__/
 *.pyc
 .venv/
+server/.venv/
 
-# Large raw data
+# Generated database
+server/data/*.db
+server/data/*.db.tmp
+
+# Generated pipeline output
+data-pipeline/clean/
+data-pipeline/reports/
+
+# Raw data (large)
 data-pipeline/raw/
+
+# Logs
 *.log
