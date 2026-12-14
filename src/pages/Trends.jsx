@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   BarChart,
   Bar,
@@ -15,19 +16,42 @@ import { getAllUnitCategoryCounts, getStateSummary } from "../services/api";
 import { YEARS, getYearLabel } from "../config/years";
 
 export default function Trends() {
-  const counts = getAllUnitCategoryCounts();
+  const [counts, setCounts] = useState([]);
+  const [districtData, setDistrictData] = useState([]);
+  const [missingYears, setMissingYears] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // District-level data (only for years with district data)
-  const districtYears = YEARS.filter((y) => y.hasDistrict);
-  const districtData = districtYears.map((y) => ({
-    year: y.label,
-    stage: getStateSummary(y.key).stage_pct,
-    recharge: getStateSummary(y.key).recharge_bcm,
-    extraction: getStateSummary(y.key).extraction_bcm,
-  }));
-  const missingYears = YEARS.filter((y) => !y.hasDistrict)
-    .map((y) => y.label)
-    .join(", ");
+  useEffect(() => {
+    const districtYears = YEARS.filter((y) => y.hasDistrict);
+    const missing = YEARS.filter((y) => !y.hasDistrict).map((y) => y.label);
+
+    Promise.all([
+      getAllUnitCategoryCounts(),
+      Promise.all(
+        districtYears.map(async (y) => {
+          try {
+            const s = await getStateSummary(y.key);
+            return {
+              year: y.label,
+              stage: s.stage_pct,
+              recharge: s.recharge_bcm,
+              extraction: s.extraction_bcm,
+            };
+          } catch {
+            return null;
+          }
+        }),
+      ),
+    ]).then(([c, d]) => {
+      setCounts(c);
+      setDistrictData(d.filter(Boolean));
+      setMissingYears(missing);
+      setLoading(false);
+    });
+  }, []);
+
+  if (loading)
+    return <div className="p-8 text-center text-muted">Loading…</div>;
 
   return (
     <>
@@ -51,27 +75,18 @@ export default function Trends() {
               />
               <XAxis
                 dataKey="year"
-                axisLine={false}
-                tickLine={false}
+                tickFormatter={(v) => `GWRA-${v}`}
                 tick={{ fontSize: 12, fill: "#647A80" }}
                 dy={10}
-                tickFormatter={(v) => getYearLabel(v)}
               />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fontSize: 12, fill: "#647A80" }}
-              />
+              <YAxis tick={{ fontSize: 12, fill: "#647A80" }} />
               <Tooltip
-                contentStyle={{
-                  borderRadius: "8px",
-                  border: "1px solid #E2ECEC",
-                }}
+                contentStyle={{ borderRadius: 8, border: "1px solid #E2ECEC" }}
                 cursor={{ fill: "#F5FAFA" }}
               />
               <Legend
                 iconType="circle"
-                wrapperStyle={{ fontSize: "12px", paddingTop: "10px" }}
+                wrapperStyle={{ fontSize: 12, paddingTop: 10 }}
               />
               <Bar dataKey="Safe" stackId="a" fill="#86CFAE" />
               <Bar dataKey="Semi-Critical" stackId="a" fill="#F4D28A" />
@@ -87,8 +102,8 @@ export default function Trends() {
           </ResponsiveContainer>
         </div>
         <p className="text-xs text-muted mt-4 italic">
-          Note: Units rose from 353 to 359 in 2024 (urban areas added), so
-          earlier and later years are not like-for-like.
+          Units rose from 353 to 359 in 2024 (urban areas added), so earlier and
+          later years are not like-for-like.
         </p>
         <SourceReference text="Source: Official CGWB / INGRES Block-wise Categorization Reports." />
       </SectionCard>
@@ -108,30 +123,20 @@ export default function Trends() {
               />
               <XAxis
                 dataKey="year"
-                axisLine={false}
-                tickLine={false}
                 tick={{ fontSize: 12, fill: "#647A80" }}
                 dy={10}
               />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                tick={{ fontSize: 12, fill: "#647A80" }}
-              />
+              <YAxis tick={{ fontSize: 12, fill: "#647A80" }} />
               <Tooltip
-                contentStyle={{
-                  borderRadius: "8px",
-                  border: "1px solid #E2ECEC",
-                }}
-                cursor={{ fill: "#F5FAFA" }}
+                contentStyle={{ borderRadius: 8, border: "1px solid #E2ECEC" }}
               />
               <Bar dataKey="stage" fill="#007F86" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-        {missingYears && (
+        {missingYears.length > 0 && (
           <p className="text-xs text-muted mt-4 italic">
-            District-level numbers not available for: {missingYears}.
+            District-level numbers not available for: {missingYears.join(", ")}.
           </p>
         )}
         <SourceReference text="Source: CGWB / INGRES District-wise Reports." />

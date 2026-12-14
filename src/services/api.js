@@ -1,138 +1,92 @@
-import { HAM_TO_BCM } from "../config/thresholds";
-import rawDistrictCSV from "../data/maharashtra_district_gw.csv?raw";
-import rawTalukaCSV from "../data/taluka_categories.csv?raw";
-import rawUnitCountsCSV from "../data/unit_category_counts.csv?raw";
-import { LATEST_YEAR } from "../config/years";
+const API_BASE = "http://localhost:8000/api";
 
-// --- District Data Parser ---
-const parseDistrictCSV = () => {
-  const lines = rawDistrictCSV
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  if (lines.length < 2) return [];
-  const headers = lines[0]
-    .split(",")
-    .map((h) => h.trim().replace(/^"|"$/g, ""));
-  const idx = {
-    year: headers.indexOf("year_label"),
-    name: headers.indexOf("district_name"),
-    id: headers.indexOf("district_id"),
-    recharge: headers.indexOf("recharge_total_ham"),
-    extractable: headers.indexOf("extractable_ham"),
-    extraction: headers.indexOf("extraction_total_ham"),
-    stage: headers.indexOf("stage_pct_computed"),
-    category: headers.indexOf("category_by_stage"),
-  };
-  const units = [];
-  lines.slice(1).forEach((line) => {
-    const cols = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-    if (cols.length < 25) return;
-    const rawYear = cols[idx.year]; // e.g. "2020-21"
-    units.push({
-      id: cols[idx.id],
-      name: cols[idx.name],
-      year: rawYear,
-      yearKey: rawYear.split("-")[0], // "2020"
-      category: cols[idx.category],
-      stage: parseFloat(cols[idx.stage]),
-      recharge_bcm: Number(
-        (parseFloat(cols[idx.recharge]) / HAM_TO_BCM).toFixed(2),
-      ),
-      extractable_bcm: Number(
-        (parseFloat(cols[idx.extractable]) / HAM_TO_BCM).toFixed(2),
-      ),
-      extraction_bcm: Number(
-        (parseFloat(cols[idx.extraction]) / HAM_TO_BCM).toFixed(2),
-      ),
-    });
-  });
-  return units;
-};
-
-// --- Taluka Data Parser ---
-const parseTalukaCSV = () => {
-  const lines = rawTalukaCSV
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  if (lines.length < 2) return [];
-  const headers = lines[0]
-    .split(",")
-    .map((h) => h.trim().replace(/^"|"$/g, ""));
-  const idx = {
-    year: headers.indexOf("year_label"),
-    districtId: headers.indexOf("district_id"),
-    districtName: headers.indexOf("district_name"),
-    unitName: headers.indexOf("unit_name"),
-    unitKey: headers.indexOf("unit_key"),
-    category: headers.indexOf("category"),
-  };
-  const units = [];
-  lines.slice(1).forEach((line) => {
-    const cols = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-    if (cols.length < 11) return;
-    units.push({
-      year: cols[idx.year],
-      districtId: cols[idx.districtId],
-      districtName: cols[idx.districtName],
-      unitName: cols[idx.unitName],
-      unitKey: cols[idx.unitKey],
-      category: cols[idx.category],
-    });
-  });
-  return units;
-};
-
-// --- Unit Counts Parser ---
-const parseUnitCountsCSV = () => {
-  const lines = rawUnitCountsCSV
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  if (lines.length < 2) return [];
-  const headers = lines[0]
-    .split(",")
-    .map((h) => h.trim().replace(/^"|"$/g, ""));
-  return lines.slice(1).map((line) => {
-    const cols = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-    const row = {};
-    headers.forEach((h, i) => {
-      row[h] = cols[i];
-    });
-    return {
-      year: row.year,
-      Safe: parseInt(row.Safe),
-      "Semi-Critical": parseInt(row["Semi-Critical"]),
-      Critical: parseInt(row.Critical),
-      "Over-Exploited": parseInt(row["Over-Exploited"]),
-      Saline: parseInt(row.Saline),
-      total: parseInt(row.total),
-      status: row.status,
-    };
-  });
-};
-
-const DISTRICT_DATA = parseDistrictCSV();
-const TALUKA_DATA = parseTalukaCSV();
-const UNIT_COUNTS = parseUnitCountsCSV();
-
-// --- District API ---
-export function getDistricts(yearKey = LATEST_YEAR) {
-  return DISTRICT_DATA.filter((d) => d.yearKey === yearKey);
+async function fetchJson(path) {
+  const res = await fetch(`${API_BASE}${path}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(err.message || `HTTP ${res.status}`);
+  }
+  return res.json();
 }
 
-export function getDistrict(id, yearKey = LATEST_YEAR) {
-  return getDistricts(yearKey).find(
-    (d) => d.id === id || d.name.toLowerCase() === id.toLowerCase(),
-  );
+// --- Year helpers (synchronous, used by dropdowns) ---
+export const YEARS = [
+  {
+    key: "2017",
+    label: "GWRA-2017",
+    hasDistrict: false,
+    hasTaluka: true,
+    verified: true,
+  },
+  {
+    key: "2020",
+    label: "GWRA-2020",
+    hasDistrict: true,
+    hasTaluka: true,
+    verified: true,
+  },
+  {
+    key: "2022",
+    label: "GWRA-2022",
+    hasDistrict: true,
+    hasTaluka: true,
+    verified: true,
+  },
+  {
+    key: "2023",
+    label: "GWRA-2023",
+    hasDistrict: true,
+    hasTaluka: true,
+    verified: false,
+  },
+  {
+    key: "2024",
+    label: "GWRA-2024",
+    hasDistrict: true,
+    hasTaluka: true,
+    verified: true,
+  },
+  {
+    key: "2025",
+    label: "GWRA-2025",
+    hasDistrict: true,
+    hasTaluka: true,
+    verified: false,
+  },
+];
+
+export const LATEST_YEAR = "2025";
+
+export function getYearLabel(yearKey) {
+  const config = YEARS.find((y) => y.key === yearKey);
+  return config ? config.label : `GWRA-${yearKey}`;
 }
 
-export function getStateSummary(yearKey = LATEST_YEAR) {
-  const units = getDistricts(yearKey);
+// --- Async API calls ---
 
-  // If no district data exists for this year, return nulls so the UI can handle it
-  if (units.length === 0) {
+export async function getDistricts(yearKey = LATEST_YEAR) {
+  const data = await fetchJson(`/districts?year=${yearKey}`);
+  // Map API field names to the field names the UI expects
+  return data.map((d) => ({
+    id: d.id,
+    name: d.name,
+    year: yearKey,
+    yearKey: yearKey,
+    category: d.category,
+    stage: d.stageComputed,
+    recharge_bcm: d.rechargeBcm,
+    extractable_bcm: d.extractableBcm,
+    extraction_bcm: d.extractionBcm,
+    // Extra fields from the API
+    verified: d.verified,
+    unitsTotal: d.unitsTotal,
+    unitsNeedingAttention: d.unitsNeedingAttention,
+  }));
+}
+
+export async function getStateSummary(yearKey = LATEST_YEAR) {
+  const data = await fetchJson(`/state-summary?year=${yearKey}`);
+  if (!data.computed) {
     return {
       recharge_bcm: null,
       discharge_bcm: null,
@@ -142,83 +96,83 @@ export function getStateSummary(yearKey = LATEST_YEAR) {
       total_units: 0,
     };
   }
-
-  const totalRecharge = units.reduce((sum, u) => sum + u.recharge_bcm, 0);
-  const totalExtractable = units.reduce((sum, u) => sum + u.extractable_bcm, 0);
-  const totalExtraction = units.reduce((sum, u) => sum + u.extraction_bcm, 0);
-
-  // Calculate discharge: Recharge - Extractable
-  const totalDischarge = totalRecharge - totalExtractable;
-
+  // discharge = recharge - extractable
+  const discharge = data.computed.rechargeBcm - data.computed.extractableBcm;
   return {
-    recharge_bcm: Number(totalRecharge.toFixed(2)),
-    discharge_bcm: Number(totalDischarge.toFixed(2)),
-    extractable_bcm: Number(totalExtractable.toFixed(2)),
-    extraction_bcm: Number(totalExtraction.toFixed(2)),
-    stage_pct:
-      totalExtractable > 0
-        ? Number(((totalExtraction / totalExtractable) * 100).toFixed(1))
-        : 0,
-    total_units: units.length,
+    recharge_bcm: data.computed.rechargeBcm,
+    discharge_bcm: Number(discharge.toFixed(2)),
+    extractable_bcm: data.computed.extractableBcm,
+    extraction_bcm: data.computed.extractionBcm,
+    stage_pct: data.computed.stagePct,
+    total_units: data.districtCount || 0,
+    matchesOfficial: data.matchesOfficial,
   };
 }
 
-export function getCategoryCounts(yearKey = LATEST_YEAR) {
-  const units = getDistricts(yearKey);
-  const counts = {
-    Safe: 0,
-    "Semi-Critical": 0,
-    Critical: 0,
-    "Over-Exploited": 0,
+export async function getTalukas(districtId, yearKey = LATEST_YEAR) {
+  const data = await fetchJson(
+    `/talukas?district=${encodeURIComponent(districtId)}&year=${yearKey}`,
+  );
+  return data.map((t) => ({
+    unitKey: t.unitKey,
+    unitName: t.name,
+    districtId: t.district.id,
+    districtName: t.district.name,
+    category: t.category,
+    serialInSource: t.serialInSource,
+  }));
+}
+
+export async function getAreaOfFocus(yearKey = LATEST_YEAR, include = "") {
+  const q = include ? `&include=${include}` : "";
+  const data = await fetchJson(`/area-of-focus?year=${yearKey}${q}`);
+  return data.map((t) => ({
+    unitKey: t.unitKey,
+    unitName: t.name,
+    districtId: t.district.id,
+    districtName: t.district.name,
+    category: t.category,
+  }));
+}
+
+export async function getUnitCategoryCounts(yearKey = LATEST_YEAR) {
+  const data = await fetchJson(`/unit-counts?year=${yearKey}`);
+  return {
+    year: data.year,
+    total: data.total,
+    Safe: data.counts.Safe,
+    "Semi-Critical": data.counts["Semi-Critical"],
+    Critical: data.counts.Critical,
+    "Over-Exploited": data.counts["Over-Exploited"],
+    Saline: data.counts.Saline,
+    expected: data.expected,
+    verified: data.verified,
   };
-  units.forEach((u) => {
-    if (counts[u.category] !== undefined) counts[u.category]++;
-  });
-  return counts;
 }
 
-export function getFocusUnits(yearKey = LATEST_YEAR) {
-  return getDistricts(yearKey)
-    .filter((u) => u.category === "Critical" || u.category === "Over-Exploited")
-    .sort((a, b) => b.stage - a.stage);
+export async function getAllUnitCategoryCounts() {
+  const data = await fetchJson(`/unit-counts`);
+  return data.map((d) => ({
+    year: d.year.replace("GWRA-", ""), // For chart X-axis, use plain year
+    Safe: d.counts.Safe,
+    "Semi-Critical": d.counts["Semi-Critical"],
+    Critical: d.counts.Critical,
+    "Over-Exploited": d.counts["Over-Exploited"],
+    Saline: d.counts.Saline,
+    total: d.total,
+    status: d.verified ? "PASS" : "UNCHECKED",
+  }));
 }
 
-// --- Taluka API ---
-export function getTalukas(districtId, yearKey = LATEST_YEAR) {
-  return TALUKA_DATA.filter(
-    (t) => t.districtId === districtId && t.year === yearKey,
-  );
+export async function getUnitTimeline(unitKey) {
+  const data = await fetchJson(`/unit-timeline/${encodeURIComponent(unitKey)}`);
+  return data.timeline.map((t) => ({
+    year: t.year,
+    category: t.category,
+    present: t.present,
+  }));
 }
 
-export function getAreaOfFocus(yearKey = LATEST_YEAR) {
-  return TALUKA_DATA.filter(
-    (t) =>
-      t.year === yearKey &&
-      (t.category === "Critical" ||
-        t.category === "Over-Exploited" ||
-        t.category === "Saline"),
-  );
-}
-
-export function getUnitCategoryCounts(yearKey = LATEST_YEAR) {
-  return (
-    UNIT_COUNTS.find((u) => u.year === yearKey) || {
-      Safe: 0,
-      "Semi-Critical": 0,
-      Critical: 0,
-      "Over-Exploited": 0,
-      Saline: 0,
-      total: 0,
-    }
-  );
-}
-
-export function getAllUnitCategoryCounts() {
-  return UNIT_COUNTS;
-}
-
-export function getUnitTimeline(unitKey) {
-  return TALUKA_DATA.filter((t) => t.unitKey === unitKey).sort((a, b) =>
-    a.year.localeCompare(b.year),
-  );
+export async function getYears() {
+  return fetchJson(`/years`);
 }

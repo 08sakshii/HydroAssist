@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
 import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
+import GlossaryTerm from "../components/GlossaryTerm";
 import { getDistricts, getTalukas, getUnitTimeline } from "../services/api";
 import { YEARS, LATEST_YEAR, getYearLabel } from "../config/years";
 
@@ -11,21 +12,50 @@ export default function BorewellAdvisor() {
   const [selectedYear, setSelectedYear] = useState(LATEST_YEAR);
   const [districtName, setDistrictName] = useState("");
   const [unitKey, setUnitKey] = useState("");
+  const [districts, setDistricts] = useState([]);
+  const [talukas, setTalukas] = useState([]);
+  const [timeline, setTimeline] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const districts = useMemo(() => getDistricts(selectedYear), [selectedYear]);
-  const selectedDistrict =
-    districts.find((d) => d.name === districtName) || districts[0];
+  useEffect(() => {
+    setLoading(true);
+    getDistricts(selectedYear)
+      .then((d) => {
+        setDistricts(d);
+        setDistrictName(d[0]?.name || "");
+        setUnitKey("");
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [selectedYear]);
 
-  const talukas = useMemo(() => {
-    if (!selectedDistrict) return [];
-    return getTalukas(selectedDistrict.id, selectedYear);
-  }, [selectedDistrict, selectedYear]);
+  useEffect(() => {
+    if (!districtName) {
+      setTalukas([]);
+      return;
+    }
+    const d = districts.find((x) => x.name === districtName);
+    if (!d) {
+      setTalukas([]);
+      return;
+    }
+    getTalukas(d.id, selectedYear)
+      .then(setTalukas)
+      .catch(() => setTalukas([]));
+  }, [districtName, districts, selectedYear]);
 
-  const selectedTaluka = talukas.find((t) => t.unitKey === unitKey);
-  const timeline = useMemo(() => {
-    if (!unitKey) return [];
-    return getUnitTimeline(unitKey);
+  useEffect(() => {
+    if (!unitKey) {
+      setTimeline([]);
+      return;
+    }
+    getUnitTimeline(unitKey)
+      .then(setTimeline)
+      .catch(() => setTimeline([]));
   }, [unitKey]);
+
+  const selectedDistrict = districts.find((d) => d.name === districtName);
+  const selectedTaluka = talukas.find((t) => t.unitKey === unitKey);
 
   const guidance = {
     Safe: "Safe: Groundwater extraction is within sustainable limits. Standard practices apply, but site-specific assessment is still recommended.",
@@ -39,14 +69,17 @@ export default function BorewellAdvisor() {
       "Saline: Groundwater has high salinity. Quality testing is essential before use.",
   };
 
+  if (loading)
+    return <div className="p-8 text-center text-muted">Loading…</div>;
+
   return (
     <>
       <PageHeader
         title="Borewell Advisor"
-        subtitle={`Regional groundwater guidance (${getYearLabel(selectedYear)})`}
+        subtitle={`Regional guidance (${getYearLabel(selectedYear)})`}
         actions={
           <select
-            className="input-base w-auto font-medium"
+            className="input-base w-auto"
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}>
             {YEARS.map((y) => (
@@ -68,7 +101,7 @@ export default function BorewellAdvisor() {
         <SectionCard title="Select Region" className="lg:col-span-1 h-fit">
           <label className="label-sm">District</label>
           <select
-            value={selectedDistrict?.name || ""}
+            value={districtName}
             onChange={(e) => {
               setDistrictName(e.target.value);
               setUnitKey("");
@@ -131,7 +164,7 @@ export default function BorewellAdvisor() {
                 </div>
               </div>
 
-              {selectedTaluka && (
+              {selectedTaluka && timeline.length > 0 && (
                 <div className="border-t border-border/60 pt-4">
                   <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
                     {selectedTaluka.unitName} Timeline
@@ -141,8 +174,8 @@ export default function BorewellAdvisor() {
                       <div
                         key={t.year}
                         className="flex justify-between items-center text-sm p-2 rounded-lg bg-subtle/50">
-                        <span className="text-ink font-medium">{t.year}</span>
-                        <CategoryBadge category={t.category} />
+                        <span className="font-medium">{t.year}</span>
+                        <CategoryBadge category={t.category || "Safe"} />
                       </div>
                     ))}
                   </div>

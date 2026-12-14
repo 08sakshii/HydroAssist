@@ -1,0 +1,7 @@
+{
+  "GWRA-2017": { "recharge": 31.64, "extractable": 29.90, "extraction": 16.33, "stage": 54.62 },
+  "GWRA-2020": { "recharge": 32.01, "extractable": 30.25, "extraction": 16.63, "stage": 54.99 },
+  "GWRA-2022": { "recharge": 32.29, "extractable": 30.45, "extraction": 16.65, "stage": 54.68 },
+  "GWRA-2023": { "recharge": 32.76, "extractable": 30.95, "extraction": 16.66, "stage": 53.83 },
+  "GWRA-2024": { "recharge": 33.03, "extractable": 31.15, "extraction": 16.50, "stage": 52.99 }
+}

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import KPIStatCard from "../components/KPIStatCard";
@@ -23,128 +23,143 @@ export default function Dashboard() {
   const [selectedYear, setSelectedYear] = useState(LATEST_YEAR);
   const [hoveredDistrict, setHoveredDistrict] = useState(null);
   const [talukaSort, setTalukaSort] = useState("severity");
-
-  // NEW: State to toggle Critical/Saline visibility
   const [showAllFocus, setShowAllFocus] = useState(false);
 
-  const currentDistricts = useMemo(
-    () => getDistricts(selectedYear),
-    [selectedYear],
-  );
-  const stateSummary = useMemo(
-    () => getStateSummary(selectedYear),
-    [selectedYear],
-  );
-  const unitCounts = useMemo(
-    () => getUnitCategoryCounts(selectedYear),
-    [selectedYear],
-  );
+  // Async state
+  const [districts, setDistricts] = useState([]);
+  const [stateSummary, setStateSummary] = useState(null);
+  const [unitCounts, setUnitCounts] = useState(null);
+  const [allFocus, setAllFocus] = useState([]);
+  const [talukas, setTalukas] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Fetch all focus units (OE + Critical + Saline)
-  const allFocusUnits = useMemo(
-    () => getAreaOfFocus(selectedYear),
-    [selectedYear],
-  );
+  // Load districts, state summary, counts, focus on year change
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    Promise.all([
+      getDistricts(selectedYear).catch(() => []),
+      getStateSummary(selectedYear).catch(() => null),
+      getUnitCategoryCounts(selectedYear).catch(() => null),
+      getAreaOfFocus(selectedYear).catch(() => []),
+    ]).then(([d, s, u, f]) => {
+      if (cancelled) return;
+      setDistricts(d);
+      setStateSummary(s);
+      setUnitCounts(u);
+      setAllFocus(f);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedYear]);
 
-  // Filter based on the checkbox
+  // Load talukas when district changes
+  useEffect(() => {
+    if (!selectedDistrictName) {
+      setTalukas([]);
+      return;
+    }
+    const district = districts.find(
+      (d) => d.name.toLowerCase() === selectedDistrictName.toLowerCase(),
+    );
+    if (!district) {
+      setTalukas([]);
+      return;
+    }
+    getTalukas(district.id, selectedYear)
+      .then(setTalukas)
+      .catch(() => setTalukas([]));
+  }, [selectedDistrictName, districts, selectedYear]);
+
   const displayFocusUnits = useMemo(() => {
-    if (showAllFocus) return allFocusUnits;
-    return allFocusUnits.filter((u) => u.category === "Over-Exploited");
-  }, [allFocusUnits, showAllFocus]);
+    if (showAllFocus) return allFocus;
+    return allFocus.filter((u) => u.category === "Over-Exploited");
+  }, [allFocus, showAllFocus]);
 
   const selectedDistrict = useMemo(() => {
     if (!selectedDistrictName) return null;
-    return currentDistricts.find(
+    return districts.find(
       (d) => d.name.toLowerCase() === selectedDistrictName.toLowerCase(),
     );
-  }, [currentDistricts, selectedDistrictName]);
+  }, [districts, selectedDistrictName]);
 
   const displayDistrict = selectedDistrict || hoveredDistrict;
-  const hasDistrictData = currentDistricts.length > 0;
+  const hasDistrictData = districts.length > 0;
 
-  const talukas = useMemo(() => {
-    if (!selectedDistrict) return [];
-    return getTalukas(selectedDistrict.id, selectedYear);
-  }, [selectedDistrict, selectedYear]);
+  if (loading || !unitCounts || !stateSummary) {
+    return <div className="p-8 text-center text-muted">Loading…</div>;
+  }
 
-  const kpis = useMemo(() => {
-    const total = unitCounts.total || 1;
-    return [
-      {
-        label: "Total Units",
-        value: total.toString(),
-        note: "Talukas & blocks",
-      },
-      {
-        label: "Safe",
-        value: unitCounts.Safe.toString(),
-        note: `${((unitCounts.Safe / total) * 100).toFixed(1)}% of total`,
-        tone: "safe",
-      },
-      {
-        label: "Semi-Critical",
-        value: unitCounts["Semi-Critical"].toString(),
-        note: `${((unitCounts["Semi-Critical"] / total) * 100).toFixed(1)}% of total`,
-        tone: "semcritical",
-      },
-      {
-        label: "Critical",
-        value: unitCounts.Critical.toString(),
-        note: `${((unitCounts.Critical / total) * 100).toFixed(1)}% of total`,
-        tone: "critical",
-      },
-      {
-        label: "Over-Exploited",
-        value: unitCounts["Over-Exploited"].toString(),
-        note: `${((unitCounts["Over-Exploited"] / total) * 100).toFixed(1)}% of total`,
-        tone: "over",
-      },
-      {
-        label: "Saline",
-        value: unitCounts.Saline.toString(),
-        note: `${((unitCounts.Saline / total) * 100).toFixed(1)}% of total`,
-        tone: "saline",
-      },
-    ];
-  }, [unitCounts]);
+  const total = unitCounts.total || 1;
+  const kpis = [
+    { label: "Total Units", value: total.toString(), note: "Talukas & blocks" },
+    {
+      label: "Safe",
+      value: unitCounts.Safe.toString(),
+      note: `${((unitCounts.Safe / total) * 100).toFixed(1)}% of total`,
+      tone: "safe",
+    },
+    {
+      label: "Semi-Critical",
+      value: unitCounts["Semi-Critical"].toString(),
+      note: `${((unitCounts["Semi-Critical"] / total) * 100).toFixed(1)}% of total`,
+      tone: "semcritical",
+    },
+    {
+      label: "Critical",
+      value: unitCounts.Critical.toString(),
+      note: `${((unitCounts.Critical / total) * 100).toFixed(1)}% of total`,
+      tone: "critical",
+    },
+    {
+      label: "Over-Exploited",
+      value: unitCounts["Over-Exploited"].toString(),
+      note: `${((unitCounts["Over-Exploited"] / total) * 100).toFixed(1)}% of total`,
+      tone: "over",
+    },
+    {
+      label: "Saline",
+      value: unitCounts.Saline.toString(),
+      note: `${((unitCounts.Saline / total) * 100).toFixed(1)}% of total`,
+      tone: "saline",
+    },
+  ];
 
-  const resourceSummary = useMemo(() => {
-    const hasData = stateSummary.recharge_bcm !== null;
-    return [
-      {
-        label: "Annual Rainfall",
-        value: hasData ? "Varies by region" : "Not available",
-        note: "Konkan > 2000mm, Marathwada < 700mm",
-      },
-      {
-        label: "Total Recharge",
-        value: hasData ? `${stateSummary.recharge_bcm} BCM` : "Not available",
-        note: "Billion cubic metres",
-      },
-      {
-        label: "Natural Discharges",
-        value: hasData ? `${stateSummary.discharge_bcm} BCM` : "Not available",
-        note: "Non-committed",
-      },
-      {
-        label: "Extractable Resource",
-        value: hasData
-          ? `${stateSummary.extractable_bcm} BCM`
-          : "Not available",
-        note: "Recharge − Discharge",
-      },
-      {
-        label: "Total Extraction",
-        value: hasData ? `${stateSummary.extraction_bcm} BCM` : "Not available",
-        note: "All uses",
-      },
-      {
-        label: "Stage of Extraction",
-        value: hasData ? `${stateSummary.stage_pct}%` : "Not available",
-        note: "State aggregate",
-      },
-    ];
-  }, [stateSummary]);
+  const hasData = stateSummary.recharge_bcm !== null;
+  const resourceSummary = [
+    {
+      label: "Annual Rainfall",
+      value: hasData ? "Varies by region" : "Not available",
+      note: "Konkan > 2000mm, Marathwada < 700mm",
+    },
+    {
+      label: "Total Recharge",
+      value: hasData ? `${stateSummary.recharge_bcm} BCM` : "Not available",
+      note: "Billion cubic metres",
+    },
+    {
+      label: "Natural Discharges",
+      value: hasData ? `${stateSummary.discharge_bcm} BCM` : "Not available",
+      note: "Non-committed",
+    },
+    {
+      label: "Extractable Resource",
+      value: hasData ? `${stateSummary.extractable_bcm} BCM` : "Not available",
+      note: "Recharge − Discharge",
+    },
+    {
+      label: "Total Extraction",
+      value: hasData ? `${stateSummary.extraction_bcm} BCM` : "Not available",
+      note: "All uses",
+    },
+    {
+      label: "Stage of Extraction",
+      value: hasData ? `${stateSummary.stage_pct}%` : "Not available",
+      note: "State aggregate",
+    },
+  ];
 
   return (
     <div className="animate-in fade-in duration-300">
@@ -178,7 +193,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
         <SectionCard
           title="District Status Map"
-          subtitle={`Click or hover over a district (${getYearLabel(selectedYear)})`}
+          subtitle={`Click or hover (${getYearLabel(selectedYear)})`}
           className="xl:col-span-2">
           {!hasDistrictData ? (
             <div className="flex flex-col items-center justify-center h-[450px] bg-subtle/30 rounded-xl border border-border text-center px-6">
@@ -187,13 +202,13 @@ export default function Dashboard() {
               </p>
               <p className="text-xs text-muted mt-2 max-w-sm">
                 The CGWB did not publish district-level numerical data for{" "}
-                {getYearLabel(selectedYear)}. However, taluka-level categories
-                are available in the table below.
+                {getYearLabel(selectedYear)}. Taluka categories are still
+                available below.
               </p>
             </div>
           ) : (
             <MapVisualizer
-              data={currentDistricts}
+              data={districts}
               selectedDistrictId={selectedDistrictName}
               onSelectDistrict={(name) =>
                 setSearchParams(name ? { district: name } : {})
@@ -202,7 +217,7 @@ export default function Dashboard() {
             />
           )}
           <SourceReference
-            text={`CGWB / INGRES — ${getYearLabel(selectedYear)} Assessment`}
+            text={`CGWB / INGRES — ${getYearLabel(selectedYear)}`}
           />
         </SectionCard>
 
@@ -215,15 +230,15 @@ export default function Dashboard() {
               </p>
               <p className="text-xs text-muted mt-2">
                 {!hasDistrictData
-                  ? `The CGWB did not publish district-level numerical data for ${getYearLabel(selectedYear)}. Please refer to the taluka table below.`
-                  : "Hover over or click a district on the map to view its assessment data."}
+                  ? `The CGWB did not publish district-level data for ${getYearLabel(selectedYear)}.`
+                  : "Hover over or click a district to view data."}
               </p>
             </div>
           ) : (
             <>
               <div className="flex items-center justify-between mt-1 mb-4">
                 <CategoryBadge category={displayDistrict.category} />
-                <span className="text-xs text-muted font-medium bg-subtle px-2 py-1 rounded border border-border/50">
+                <span className="text-xs text-muted bg-subtle px-2 py-1 rounded">
                   {selectedDistrict
                     ? getYearLabel(selectedYear)
                     : "Hover Preview"}
@@ -233,60 +248,56 @@ export default function Dashboard() {
                 <div className="flex justify-between">
                   <dt className="text-muted">
                     <GlossaryTerm term="Stage of Extraction">
-                      Stage of Extraction
+                      Stage
                     </GlossaryTerm>
                   </dt>
-                  <dd className="font-medium text-ink">
-                    {displayDistrict.stage}%
-                  </dd>
+                  <dd className="font-medium">{displayDistrict.stage}%</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted">
                     <GlossaryTerm term="Extractable Resource">
-                      Extractable Resource
+                      Extractable
                     </GlossaryTerm>
                   </dt>
-                  <dd className="font-medium text-ink">
+                  <dd className="font-medium">
                     {displayDistrict.extractable_bcm} BCM
                   </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted">
                     <GlossaryTerm term="Total Extraction">
-                      Total Extraction
+                      Extraction
                     </GlossaryTerm>
                   </dt>
-                  <dd className="font-medium text-ink">
+                  <dd className="font-medium">
                     {displayDistrict.extraction_bcm} BCM
                   </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted">
-                    <GlossaryTerm term="Recharge">Total Recharge</GlossaryTerm>
+                    <GlossaryTerm term="Recharge">Recharge</GlossaryTerm>
                   </dt>
-                  <dd className="font-medium text-ink">
+                  <dd className="font-medium">
                     {displayDistrict.recharge_bcm} BCM
                   </dd>
                 </div>
               </dl>
               <div className="border-t border-border/60 pt-4">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs font-semibold text-muted uppercase tracking-wider">
+                  <p className="text-xs font-semibold text-muted uppercase">
                     Taluka Breakdown
                   </p>
                   <select
-                    className="text-[10px] bg-subtle border border-border rounded px-1 py-0.5 text-muted focus:outline-none"
+                    className="text-[10px] bg-subtle border rounded px-1 py-0.5"
                     value={talukaSort}
                     onChange={(e) => setTalukaSort(e.target.value)}>
-                    <option value="severity">Sort: Severity</option>
-                    <option value="alpha">Sort: A-Z</option>
+                    <option value="severity">Severity</option>
+                    <option value="alpha">A-Z</option>
                   </select>
                 </div>
                 <div className="max-h-[250px] overflow-y-auto pr-2 space-y-2">
                   {talukas.length === 0 ? (
-                    <p className="text-xs text-muted">
-                      No taluka data available for this year.
-                    </p>
+                    <p className="text-xs text-muted">No taluka data.</p>
                   ) : (
                     [...talukas]
                       .sort((a, b) => {
@@ -299,74 +310,61 @@ export default function Dashboard() {
                           Safe: 4,
                           Saline: 5,
                         };
-                        const diff =
-                          (order[a.category] || 9) - (order[b.category] || 9);
-                        return diff !== 0
-                          ? diff
-                          : a.unitName.localeCompare(b.unitName);
+                        return (
+                          (order[a.category] || 9) - (order[b.category] || 9)
+                        );
                       })
                       .map((t) => (
                         <div
                           key={t.unitKey}
-                          className="flex justify-between items-center text-sm p-2 rounded-lg bg-subtle/50 hover:bg-subtle transition-colors">
-                          <span className="text-ink font-medium">
-                            {t.unitName}
-                          </span>
+                          className="flex justify-between items-center text-sm p-2 rounded-lg bg-subtle/50">
+                          <span className="font-medium">{t.unitName}</span>
                           <CategoryBadge category={t.category} />
                         </div>
                       ))
                   )}
                 </div>
                 <p className="text-[10px] text-muted mt-3 italic">
-                  Numeric values (stage, recharge, extraction) are only
-                  available at the district level.
+                  Numeric values are only available at district level.
                 </p>
               </div>
-              <SourceReference text="District-level numeric values. Taluka-level category only." />
             </>
           )}
         </SectionCard>
       </div>
 
-      {/* UPDATED: Area of Focus with Checkbox */}
       <SectionCard
         title={`Area of Focus (${getYearLabel(selectedYear)})`}
         subtitle="Units requiring attention."
         className="mb-6">
-        {/* Checkbox to toggle Critical/Saline */}
         <div className="flex items-center gap-2 mb-4">
           <input
             type="checkbox"
             id="showAllFocus"
-            className="w-4 h-4 text-teal rounded border-border focus:ring-teal cursor-pointer"
+            className="w-4 h-4 text-teal rounded"
             checked={showAllFocus}
             onChange={(e) => setShowAllFocus(e.target.checked)}
           />
           <label
             htmlFor="showAllFocus"
-            className="text-sm text-ink cursor-pointer select-none">
-            Include Critical and Saline units (early warning signs)
+            className="text-sm text-ink cursor-pointer">
+            Include Critical and Saline units
           </label>
         </div>
-
         <div className="overflow-x-auto -mx-6 px-6 max-h-[400px] overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-white">
-              <tr className="text-left text-xs text-muted border-b border-border bg-subtle/50">
-                <th className="py-3 px-4 font-medium rounded-tl-lg">
-                  District
-                </th>
+              <tr className="text-left text-xs text-muted border-b bg-subtle/50">
+                <th className="py-3 px-4 font-medium">District</th>
                 <th className="py-3 px-4 font-medium">Taluka / Unit</th>
-                <th className="py-3 px-4 font-medium rounded-tr-lg">
-                  Category
-                </th>
+                <th className="py-3 px-4 font-medium">Category</th>
               </tr>
             </thead>
             <tbody>
               {displayFocusUnits.map((u) => (
                 <tr
                   key={u.unitKey}
-                  className="border-b border-border/60 hover:bg-subtle/30 transition-colors">
+                  className="border-b border-border/60 hover:bg-subtle/30">
                   <td className="py-3 px-4">{u.districtName}</td>
                   <td className="py-3 px-4 font-medium">{u.unitName}</td>
                   <td className="py-3 px-4">
@@ -377,12 +375,12 @@ export default function Dashboard() {
             </tbody>
           </table>
         </div>
-        <SourceReference text="Source: CGWB / INGRES. Category only; numeric values are not available at taluka level." />
+        <SourceReference text="Category only at taluka level." />
       </SectionCard>
 
       <SectionCard
         title="Groundwater Resource Summary"
-        subtitle={`State-level aggregate (${getYearLabel(selectedYear)})`}>
+        subtitle={`State aggregate (${getYearLabel(selectedYear)})`}>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {resourceSummary.map((r) => (
             <div key={r.label} className="p-4 rounded-xl bg-subtle">
@@ -395,7 +393,7 @@ export default function Dashboard() {
           ))}
         </div>
         <SourceReference
-          text={`CGWB / INGRES — ${getYearLabel(selectedYear)}. ${!hasDistrictData ? "District-level numeric data is not available for this assessment year." : "State aggregates derived from official district reports."}`}
+          text={`CGWB / INGRES — ${getYearLabel(selectedYear)}. ${!hasDistrictData ? "District data not available." : "Derived from official district reports."}`}
         />
       </SectionCard>
 

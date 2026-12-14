@@ -1,0 +1,19 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "HydroAssist read-only API",
+  "main": "app/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "node app/main.js",
+    "test": "node verify_api.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}
