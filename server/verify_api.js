@@ -21,6 +21,8 @@ function warnCheck(name, condition) {
 }
 
 async function main() {
+  // --- Original 13 checks ---
+
   const years = await fetch(`${BASE}/api/years`).then((r) => r.json());
   check("Years returns 6 entries", years.length === 6);
 
@@ -97,6 +99,70 @@ async function main() {
     const data = await tl.json();
     check("Rahata timeline = 6 entries", data.timeline.length === 6);
   }
+
+  // --- Stage 2: Assistant endpoint checks ---
+
+  const askRes = await fetch(`${BASE}/api/assistant/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question: "How many units in 2024?",
+      language: "en",
+    }),
+  });
+  check("POST ask returns 200", askRes.status === 200);
+  const askJson = await askRes.json();
+  check(
+    "ask response has shape",
+    typeof askJson.answer === "string" &&
+      Array.isArray(askJson.facts) &&
+      Array.isArray(askJson.warnings) &&
+      typeof askJson.intent === "string",
+  );
+
+  const longQ = "x".repeat(600);
+  const longRes = await fetch(`${BASE}/api/assistant/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: longQ, language: "en" }),
+  });
+  check("600-char question → 400", longRes.status === 400);
+
+  const missingField = await fetch(`${BASE}/api/assistant/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ language: "en" }),
+  });
+  check("missing question → 400", missingField.status === 400);
+
+  const refusalRes = await fetch(`${BASE}/api/assistant/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question: "Will Pune be safe next year?",
+      language: "en",
+    }),
+  });
+  const refusalJson = await refusalRes.json();
+  check("refusal → refused true", refusalJson.refused === true);
+
+  const healthRes = await fetch(`${BASE}/api/assistant/health`);
+  const healthJson = await healthRes.json();
+  check("assistant health returns llm off", healthJson.llm === "off");
+
+  const corsPost = await fetch(`${BASE}/api/assistant/ask`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "http://localhost:5173",
+    },
+    body: JSON.stringify({ question: "test", language: "en" }),
+  });
+  check(
+    "CORS allows POST",
+    corsPost.headers.get("access-control-allow-origin") ===
+      "http://localhost:5173",
+  );
 
   console.log(`\nResults: ${pass} PASS, ${fail} FAIL, ${warn} WARN`);
   process.exit(fail > 0 ? 1 : 0);

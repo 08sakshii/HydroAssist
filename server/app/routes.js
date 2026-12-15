@@ -1,5 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import {
   getYears,
   getDistricts,
@@ -11,6 +14,30 @@ import {
   getUnitTimeline,
 } from "./services.js";
 import { AppError } from "./errors.js";
+import { getDb } from "./db.js";
+import { logQuery } from "./logging.js";
+import { checkRate } from "./rateLimit.js";
+import { ask } from "../assistant/index.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ASSISTANT_DIR = join(__dirname, "..", "assistant");
+const glossary = JSON.parse(
+  readFileSync(join(ASSISTANT_DIR, "glossary.json"), "utf-8"),
+);
+const notes = JSON.parse(
+  readFileSync(join(ASSISTANT_DIR, "notes.json"), "utf-8"),
+);
+const templates = {
+  en: JSON.parse(
+    readFileSync(join(ASSISTANT_DIR, "templates", "en.json"), "utf-8"),
+  ),
+  hi: JSON.parse(
+    readFileSync(join(ASSISTANT_DIR, "templates", "hi.json"), "utf-8"),
+  ),
+  mr: JSON.parse(
+    readFileSync(join(ASSISTANT_DIR, "templates", "mr.json"), "utf-8"),
+  ),
+};
 
 const router = Router();
 
@@ -75,6 +102,73 @@ router.get("/unit-counts", (req, res) => {
 
 router.get("/unit-timeline/:unitKey", (req, res) => {
   res.json(getUnitTimeline(req.params.unitKey));
+});
+
+// --- Assistant endpoints ---
+
+router.get("/assistant/health", (req, res) => {
+  res.json({
+    llm: process.env.ASSISTANT_LLM === "on" ? "on" : "off",
+    templates: {
+      en: templates.en.reviewed,
+      hi: templates.hi.reviewed,
+      mr: templates.mr.reviewed,
+    },
+    notesEntries: notes.length,
+  });
+});
+
+router.post("/assistant/ask", async (req, res, next) => {
+  try {
+    const ip = req.ip || req.connection?.remoteAddress || "unknown";
+    if (!checkRate(ip)) {
+      throw new AppError(429, "Rate limit exceeded. Try again shortly.");
+    }
+    const body = req.body || {};
+    if (typeof body.question !== "string") {
+      throw new AppError(400, "Missing question");
+    }
+    if (body.question.length > 500) {
+      throw new AppError(400, "Question too long (max 500 characters)");
+    }
+    const language = ["en", "hi", "mr"].includes(body.language)
+      ? body.language
+      : "en";
+
+    const start = Date.now();
+    const result = await ask(
+      {
+        question: body.question,
+        language,
+        context: body.context,
+        uiYear: body.uiYear,
+        contextDecision: body.contextDecision,
+      },
+      { db: getDb(), templates, glossary },
+    );
+    const latencyMs = Date.now() - start;
+
+    try {
+      logQuery({
+        conversationId: body.conversationId,
+        turnIndex: result.context?.turnCount ?? null,
+        language,
+        question: body.question,
+        intent: result.intent,
+        params: result.slots,
+        answeredBy: result.answeredBy,
+        refused: result.refused,
+        clarified: !!result.clarification,
+        latencyMs,
+      });
+    } catch (e) {
+      console.warn("[routes] logging failed:", e.message);
+    }
+
+    res.json(result);
+  } catch (e) {
+    next(e);
+  }
 });
 
 export default router;

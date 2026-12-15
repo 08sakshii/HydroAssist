@@ -1,0 +1,323 @@
+{
+  "districts": [
+    {
+      "name": "Ahmednagar",
+      "aliases": [
+        "Ahmednagar",
+        "Ahilyanagar",
+        "Ahilya Nagar"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Akola",
+      "aliases": [
+        "Akola"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Amravati",
+      "aliases": [
+        "Amravati"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Aurangabad",
+      "aliases": [
+        "Aurangabad",
+        "Chhatrapati Sambhajinagar",
+        "Sambhajinagar"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Beed",
+      "aliases": [
+        "Beed",
+        "Bid"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Bhandara",
+      "aliases": [
+        "Bhandara"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Buldhana",
+      "aliases": [
+        "Buldhana",
+        "Buldana"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Chandrapur",
+      "aliases": [
+        "Chandrapur"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Dhule",
+      "aliases": [
+        "Dhule"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Gadchiroli",
+      "aliases": [
+        "Gadchiroli"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Gondia",
+      "aliases": [
+        "Gondia",
+        "Gondiya"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Hingoli",
+      "aliases": [
+        "Hingoli"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Jalgaon",
+      "aliases": [
+        "Jalgaon"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Jalna",
+      "aliases": [
+        "Jalna"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Kolhapur",
+      "aliases": [
+        "Kolhapur"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Latur",
+      "aliases": [
+        "Latur"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Mumbai City",
+      "aliases": [
+        "Mumbai",
+        "Mumbai City"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Mumbai Suburban",
+      "aliases": [
+        "Mumbai Sub",
+        "Mumbai Suburban"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Nagpur",
+      "aliases": [
+        "Nagpur"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Nanded",
+      "aliases": [
+        "Nanded"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Nandurbar",
+      "aliases": [
+        "Nandurbar"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Nashik",
+      "aliases": [
+        "Nashik",
+        "Nasik"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Dharashiv",
+      "aliases": [
+        "Dharashiv",
+        "Osmanabad"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Palghar",
+      "aliases": [
+        "Palghar"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Parbhani",
+      "aliases": [
+        "Parbhani"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Pune",
+      "aliases": [
+        "Pune",
+        "Poona"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Raigad",
+      "aliases": [
+        "Raigad"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Ratnagiri",
+      "aliases": [
+        "Ratnagiri"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Sangli",
+      "aliases": [
+        "Sangli"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Satara",
+      "aliases": [
+        "Satara"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Sindhudurg",
+      "aliases": [
+        "Sindhudurg"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Solapur",
+      "aliases": [
+        "Solapur",
+        "Sholapur"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Thane",
+      "aliases": [
+        "Thane"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Wardha",
+      "aliases": [
+        "Wardha"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Washim",
+      "aliases": [
+        "Washim"
+      ],
+      "needsReview": false
+    },
+    {
+      "name": "Yavatmal",
+      "aliases": [
+        "Yavatmal",
+        "Yawatmal",
+        "Yeotmal"
+      ],
+      "needsReview": false
+    }
+  ],
+  "devanagari_drafts": [
+    {
+      "name": "Pune",
+      "devanagari": "पुणे",
+      "needsReview": true
+    },
+    {
+      "name": "Nashik",
+      "devanagari": "नाशिक",
+      "needsReview": true
+    },
+    {
+      "name": "Nagpur",
+      "devanagari": "नागपूर",
+      "needsReview": true
+    },
+    {
+      "name": "Aurangabad",
+      "devanagari": "औरंगाबाद",
+      "needsReview": true
+    },
+    {
+      "name": "Ahmednagar",
+      "devanagari": "अहमदनगर",
+      "needsReview": true
+    },
+    {
+      "name": "Solapur",
+      "devanagari": "सोलापूर",
+      "needsReview": true
+    },
+    {
+      "name": "Kolhapur",
+      "devanagari": "कोल्हापूर",
+      "needsReview": true
+    },
+    {
+      "name": "Amravati",
+      "devanagari": "अमरावती",
+      "needsReview": true
+    },
+    {
+      "name": "Yavatmal",
+      "devanagari": "यवतमाळ",
+      "needsReview": true
+    },
+    {
+      "name": "Dharashiv",
+      "devanagari": "धाराशिव",
+      "needsReview": true
+    }
+  ]
+}

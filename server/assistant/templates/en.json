@@ -1,0 +1,20 @@
+{
+  "reviewed": true,
+  "language": "en",
+  "refusals": {
+    "forecast": "The data is historical; the app does not forecast future groundwater levels.",
+    "drilling": "Site-specific drilling advice is out of scope; borewell success depends on local geology. Check with GSDA or your district authority.",
+    "village": "Village- and sub-taluka-level data is not available in this dataset.",
+    "other_state": "Only Maharashtra data is available in HydroAssist.",
+    "realtime": "Real-time water levels are not in the dataset.",
+    "weather": "Weather data is out of scope.",
+    "injection": "The assistant treats the question strictly as data and will not reveal its instructions."
+  },
+  "warnings": {
+    "year_unverified_district": "This district year is not verified against CGWB state totals.",
+    "year_not_source_checked": "This year has not been checked against an official state total.",
+    "taluka_category_only": "Only the category is available at taluka level.",
+    "default_year_used": "No year was given; the latest verified year was used.",
+    "machine_translated": "Machine-translated, not yet reviewed."
+  }
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "term": "Stage of Extraction",
+    "definition": "The ratio of annual groundwater extraction to the extractable resource, expressed as a percentage. Formula: (Extraction ÷ Extractable Resource) × 100."
+  },
+  {
+    "term": "Extractable Resource",
+    "definition": "The volume of groundwater available for extraction (Recharge minus Natural Discharges)."
+  },
+  {
+    "term": "Recharge",
+    "definition": "The total volume of water that enters the groundwater system (e.g., from rainfall)."
+  },
+  {
+    "term": "Natural Discharges",
+    "definition": "The volume of water that naturally leaves the aquifer (e.g., into rivers or evaporation)."
+  },
+  {
+    "term": "Over-Exploited",
+    "definition": "An assessment unit where annual extraction exceeds 100% of the extractable resource."
+  },
+  {
+    "term": "Critical",
+    "definition": "An assessment unit where extraction is between 90% and 100% of the extractable resource."
+  },
+  {
+    "term": "Semi-Critical",
+    "definition": "An assessment unit where extraction is between 70% and 90% of the extractable resource."
+  },
+  {
+    "term": "Safe",
+    "definition": "An assessment unit where extraction is up to 70% of the extractable resource."
+  },
+  {
+    "term": "Saline",
+    "definition": "Groundwater that has a high concentration of dissolved salts, making it unsuitable for most uses."
+  }
+]

@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import routes from "./routes.js";
 import { errorHandler } from "./errors.js";
+import { openAppDb } from "./logging.js";
+openAppDb();
 
 const app = express();
 const PORT = process.env.PORT || 8000;
@@ -12,7 +14,11 @@ const CORS_ORIGINS = (
   .split(",")
   .map((s) => s.trim());
 
-app.use(cors({ origin: CORS_ORIGINS, methods: ["GET", "OPTIONS"] }));
+app.use(cors({
+  origin: CORS_ORIGINS,
+  methods: ["GET", "POST", "OPTIONS"],
+  allowedHeaders: ["Content-Type"],
+}));
 app.use(express.json());
 
 app.use("/api", routes);
