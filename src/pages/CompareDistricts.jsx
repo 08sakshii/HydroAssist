@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
-import { AlertTriangle } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
-import SourceReference from "../components/SourceReference";
+import ApiError from "../components/ApiError";
 import { getDistricts } from "../services/api";
 import { exportToCSV } from "../utils/exportUtils";
 import { YEARS, getYearLabel } from "../config/years";
@@ -12,15 +11,16 @@ export default function CompareDistricts() {
   const [selectedYear, setSelectedYear] = useState("2025");
   const [districts, setDistricts] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [showTable, setShowTable] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
+    setError(null);
     getDistricts(selectedYear)
       .then((d) => {
         setDistricts(d);
         setSelectedIds([d[0]?.name, d[1]?.name, d[2]?.name].filter(Boolean));
       })
-      .catch(() => setDistricts([]));
+      .catch((err) => setError(err.message || "Failed to reach the API"));
   }, [selectedYear]);
 
   const selected = selectedIds
@@ -43,6 +43,8 @@ export default function CompareDistricts() {
     }));
     exportToCSV(data, `comparison_${selectedYear}`);
   };
+
+  if (error) return <ApiError error={error} />;
 
   return (
     <>

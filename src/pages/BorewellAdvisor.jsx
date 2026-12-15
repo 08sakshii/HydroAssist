@@ -1,10 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
 import Disclaimer from "../components/Disclaimer";
 import SourceReference from "../components/SourceReference";
-import GlossaryTerm from "../components/GlossaryTerm";
+import ApiError from "../components/ApiError";
 import { getDistricts, getTalukas, getUnitTimeline } from "../services/api";
 import { YEARS, LATEST_YEAR, getYearLabel } from "../config/years";
 
@@ -16,9 +16,11 @@ export default function BorewellAdvisor() {
   const [talukas, setTalukas] = useState([]);
   const [timeline, setTimeline] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     getDistricts(selectedYear)
       .then((d) => {
         setDistricts(d);
@@ -26,7 +28,10 @@ export default function BorewellAdvisor() {
         setUnitKey("");
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        setError(err.message || "Failed to reach the API");
+        setLoading(false);
+      });
   }, [selectedYear]);
 
   useEffect(() => {
@@ -69,6 +74,7 @@ export default function BorewellAdvisor() {
       "Saline: Groundwater has high salinity. Quality testing is essential before use.",
   };
 
+  if (error) return <ApiError error={error} />;
   if (loading)
     return <div className="p-8 text-center text-muted">Loading…</div>;
 

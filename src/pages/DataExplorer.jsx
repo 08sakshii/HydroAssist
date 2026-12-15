@@ -4,6 +4,7 @@ import SectionCard from "../components/SectionCard";
 import CategoryBadge from "../components/CategoryBadge";
 import SourceReference from "../components/SourceReference";
 import EmptyState from "../components/EmptyState";
+import ApiError from "../components/ApiError";
 import { getDistricts } from "../services/api";
 import { exportToCSV } from "../utils/exportUtils";
 import { YEARS, getYearLabel } from "../config/years";
@@ -23,16 +24,18 @@ export default function DataExplorer() {
   const [search, setSearch] = useState("");
   const [districts, setDistricts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     getDistricts(selectedYear)
       .then((d) => {
         setDistricts(d);
         setLoading(false);
       })
-      .catch(() => {
-        setDistricts([]);
+      .catch((err) => {
+        setError(err.message || "Failed to reach the API");
         setLoading(false);
       });
   }, [selectedYear]);
@@ -59,6 +62,8 @@ export default function DataExplorer() {
     }));
     exportToCSV(data, `districts_${selectedYear}`);
   };
+
+  if (error) return <ApiError error={error} />;
 
   return (
     <>

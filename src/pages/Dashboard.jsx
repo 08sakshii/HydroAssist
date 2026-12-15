@@ -7,6 +7,7 @@ import CategoryBadge from "../components/CategoryBadge";
 import SourceReference from "../components/SourceReference";
 import MapVisualizer from "../components/MapVisualizer";
 import GlossaryTerm from "../components/GlossaryTerm";
+import ApiError from "../components/ApiError";
 import { INGRES_HOME } from "../config/links";
 import {
   getDistricts,
@@ -25,37 +26,42 @@ export default function Dashboard() {
   const [talukaSort, setTalukaSort] = useState("severity");
   const [showAllFocus, setShowAllFocus] = useState(false);
 
-  // Async state
   const [districts, setDistricts] = useState([]);
   const [stateSummary, setStateSummary] = useState(null);
   const [unitCounts, setUnitCounts] = useState(null);
   const [allFocus, setAllFocus] = useState([]);
   const [talukas, setTalukas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Load districts, state summary, counts, focus on year change
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setError(null);
     Promise.all([
-      getDistricts(selectedYear).catch(() => []),
-      getStateSummary(selectedYear).catch(() => null),
-      getUnitCategoryCounts(selectedYear).catch(() => null),
-      getAreaOfFocus(selectedYear).catch(() => []),
-    ]).then(([d, s, u, f]) => {
-      if (cancelled) return;
-      setDistricts(d);
-      setStateSummary(s);
-      setUnitCounts(u);
-      setAllFocus(f);
-      setLoading(false);
-    });
+      getDistricts(selectedYear),
+      getStateSummary(selectedYear),
+      getUnitCategoryCounts(selectedYear),
+      getAreaOfFocus(selectedYear),
+    ])
+      .then(([d, s, u, f]) => {
+        if (cancelled) return;
+        setDistricts(d);
+        setStateSummary(s);
+        setUnitCounts(u);
+        setAllFocus(f);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err.message || "Failed to reach the API");
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, [selectedYear]);
 
-  // Load talukas when district changes
   useEffect(() => {
     if (!selectedDistrictName) {
       setTalukas([]);
@@ -88,6 +94,7 @@ export default function Dashboard() {
   const displayDistrict = selectedDistrict || hoveredDistrict;
   const hasDistrictData = districts.length > 0;
 
+  if (error) return <ApiError error={error} />;
   if (loading || !unitCounts || !stateSummary) {
     return <div className="p-8 text-center text-muted">Loading…</div>;
   }

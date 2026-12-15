@@ -12,16 +12,19 @@ import {
 import PageHeader from "../components/PageHeader";
 import SectionCard from "../components/SectionCard";
 import SourceReference from "../components/SourceReference";
+import ApiError from "../components/ApiError";
 import { getAllUnitCategoryCounts, getStateSummary } from "../services/api";
-import { YEARS, getYearLabel } from "../config/years";
+import { YEARS } from "../config/years";
 
 export default function Trends() {
   const [counts, setCounts] = useState([]);
   const [districtData, setDistrictData] = useState([]);
   const [missingYears, setMissingYears] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
+    setError(null);
     const districtYears = YEARS.filter((y) => y.hasDistrict);
     const missing = YEARS.filter((y) => !y.hasDistrict).map((y) => y.label);
 
@@ -42,14 +45,20 @@ export default function Trends() {
           }
         }),
       ),
-    ]).then(([c, d]) => {
-      setCounts(c);
-      setDistrictData(d.filter(Boolean));
-      setMissingYears(missing);
-      setLoading(false);
-    });
+    ])
+      .then(([c, d]) => {
+        setCounts(c);
+        setDistrictData(d.filter(Boolean));
+        setMissingYears(missing);
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err.message || "Failed to reach the API");
+        setLoading(false);
+      });
   }, []);
 
+  if (error) return <ApiError error={error} />;
   if (loading)
     return <div className="p-8 text-center text-muted">Loading…</div>;
 
