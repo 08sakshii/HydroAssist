@@ -27,6 +27,41 @@ export function normalizeName(s) {
     .replace(/[^a-z0-9\u0900-\u097F]/g, "");
 }
 
+// Normalise Devanagari for matching:
+// - NFC, strip zero-width joiners
+// - decompose and drop nukta
+// - chandrabindu -> anusvara
+// - unify vowel length (ि ी, ु ू, इ ई, उ ऊ, ऋ ॠ)
+// - श ष -> स, ण -> न, ळ -> ल
+// - strip spaces and hyphens
+export function normalizeDevanagari(s) {
+  let t = String(s || "").normalize("NFC");
+  t = t.replace(/[\u200B-\u200D\uFEFF]/g, "");
+  t = t
+    .normalize("NFD")
+    .replace(/\u093C/g, "")
+    .normalize("NFC");
+  t = t.replace(/\u0901/g, "\u0902");
+  t = t.replace(/[\u093F\u0940]/g, "\u093F");
+  t = t.replace(/[\u0941\u0942]/g, "\u0941");
+  t = t.replace(/[\u0907\u0908]/g, "\u0907");
+  t = t.replace(/[\u0909\u090A]/g, "\u0909");
+  t = t.replace(/[\u090B\u0960]/g, "\u090B");
+  t = t.replace(/[\u0936\u0937]/g, "\u0938");
+  t = t.replace(/\u0923/g, "\u0928");
+  t = t.replace(/\u0933/g, "\u0932");
+  t = t.replace(/[\s\-]/g, "");
+  return t;
+}
+
+// Normalise a name for the alias map: lowercase Latin as before, Devanagari via
+// the normaliser.
+export function normalizeAliasKey(s) {
+  const raw = String(s || "").trim();
+  if (DEVANAGARI.test(raw)) return normalizeDevanagari(raw);
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
 export function normalizeYearToken(s) {
   const t = String(s || "")
     .trim()

@@ -59,10 +59,26 @@ test("2023 counts: 277/57/9/9/1 of 353", async () => {
   assert.equal(facts.safe, 277);
 });
 
-test("2025 default area-of-focus = 7 units", async () => {
+// UPDATED: with DEFAULT_YEAR_POLICY = "latest_verified", the default year for a
+// taluka-level query is GWRA-2024 (taluka_verified = 1). GWRA-2025 exists but is
+// not source-checked, so it is not used by default and a warning is attached.
+test("default taluka year is GWRA-2024 (latest_verified): 8 Over-Exploited", async () => {
   const r = await askQ("Which talukas are over-exploited?");
-  assert.match(r.answer, /7/);
+  assert.match(r.answer, /GWRA-2024/);
+  assert.equal(r.facts.find((f) => f.key === "count").value, 8);
+  assert.ok(
+    r.warnings.includes("newer_year_available"),
+    "newer_year_available warning should be present",
+  );
+});
+
+// NEW: explicitly asking for 2025 must be honoured and carry the not-source-checked
+// warning.
+test("explicit GWRA-2025 query is honoured and flagged not source-checked", async () => {
+  const r = await askQ("Which talukas are over-exploited in 2025?");
+  assert.match(r.answer, /GWRA-2025/);
   assert.equal(r.facts.find((f) => f.key === "count").value, 7);
+  assert.ok(r.warnings.includes("year_not_source_checked"));
 });
 
 test("Refusal: forecast", async () => {
@@ -88,22 +104,30 @@ test("Refusal: borewell depth", async () => {
   assert.equal(r.refused, true);
 });
 
+// UPDATED: clarification options are now structured {label, value} objects.
 test("Ambiguous year 2024-25", async () => {
   const r = await askQ("Tell me about 2024-25");
   assert.equal(r.intent, "clarify");
-  assert.ok(r.clarification.options.includes("GWRA-2024"));
-  assert.ok(r.clarification.options.includes("GWRA-2025"));
+  assert.equal(r.clarification.type, "choose");
+  const labels = r.clarification.options.map((o) => o.label);
+  assert.ok(labels.includes("GWRA-2024"));
+  assert.ok(labels.includes("GWRA-2025"));
+  const years = r.clarification.options.map((o) => o.value.year);
+  assert.ok(years.includes("GWRA-2024"));
+  assert.ok(years.includes("GWRA-2025"));
 });
 
 test("Ambiguous name Akola", async () => {
   const r = await askQ("What is the status of Akola?");
-  // Akola is both a district and a taluka in Ahmednagar.
   assert.equal(r.intent, "clarify");
+  assert.equal(r.clarification.type, "choose");
+  const kinds = r.clarification.options.map((o) => o.value.kind);
+  assert.ok(kinds.includes("district"));
+  assert.ok(kinds.includes("unit"));
 });
 
 test("Taluka stage request gives category-only answer", async () => {
   const r = await askQ("What is the stage of Rahata?");
-  // Rahata is a taluka; no stage at taluka level.
   assert.match(r.answer, /Only the category|category is available/i);
 });
 
@@ -152,4 +176,29 @@ test("Every number in answer appears in facts", async () => {
       `Number ${n} from answer not found in facts`,
     );
   }
+});
+test("explain_status resolves every district with GWRA-2024 data", async () => {
+  const rows = db
+    .prepare(
+      `SELECT u.unit_key, u.name
+       FROM district_assessment da
+       JOIN assessment_unit u ON u.id = da.unit_id
+       WHERE da.year_label = 'GWRA-2024'
+       ORDER BY u.name`,
+    )
+    .all();
+  const failures = [];
+  for (const { unit_key, name } of rows) {
+    const r = await askQ(`why is ${name} district critical`);
+    if (r.intent !== "explain_status") {
+      failures.push(`${name}: intent=${r.intent}`);
+    } else if (r.slots.district !== unit_key) {
+      failures.push(
+        `${name}: district=${r.slots.district} (expected ${unit_key})`,
+      );
+    } else if (/No district data/.test(r.answer)) {
+      failures.push(`${name}: no data returned`);
+    }
+  }
+  assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });

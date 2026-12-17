@@ -176,3 +176,29 @@ export async function getUnitTimeline(unitKey) {
 export async function getYears() {
   return fetchJson(`/years`);
 }
+export async function askAssistant({
+  question,
+  language,
+  context,
+  uiYear,
+  conversationId,
+  contextDecision,
+}) {
+  const res = await fetch(`${API_BASE}/assistant/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question,
+      language,
+      context,
+      uiYear,
+      conversationId,
+      contextDecision,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(err.message || `HTTP ${res.status}`);
+  }
+  return res.json();
+}

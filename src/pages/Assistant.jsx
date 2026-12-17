@@ -11,11 +11,12 @@ import {
 import { useTranslation } from "react-i18next";
 import PageHeader from "../components/PageHeader";
 import ApiError from "../components/ApiError";
-import {
-  getDistricts,
-  getAreaOfFocus,
-  getUnitCategoryCounts,
-} from "../services/api";
+import { askAssistant, getUnitCategoryCounts } from "../services/api";
+import { INGRES_HOME } from "../config/links";
+
+const STORAGE_KEY = "hydroassist.assistant.v1";
+const MAX_QUESTION_CHARS = 500;
+const MAX_MESSAGES = 50;
 
 const suggested = [
   "Which talukas are over-exploited?",
@@ -28,19 +29,61 @@ const isVoiceSupported =
   typeof window !== "undefined" &&
   (window.SpeechRecognition || window.webkitSpeechRecognition);
 
+const WARNING_TEXT = {
+  year_unverified_district:
+    "This district year is not verified against CGWB state totals.",
+  year_not_source_checked:
+    "This year has not been checked against an official state total.",
+  taluka_category_only: "Only the category is available at taluka level.",
+  default_year_used: "No year was given; the latest verified year was used.",
+  machine_translated: "Machine-translated, not yet reviewed.",
+  chat_full: "This chat has reached its message limit. Start a new chat.",
+};
+
+function loadState() {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return { messages: [], context: null };
+    const parsed = JSON.parse(raw);
+    return {
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      context: parsed.context || null,
+    };
+  } catch {
+    return { messages: [], context: null };
+  }
+}
+
+function saveState(messages, context) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ messages, context }));
+  } catch {
+    // ignore storage failures
+  }
+}
+
 export default function Assistant() {
   const { i18n } = useTranslation();
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() => loadState().messages);
+  const [context, setContext] = useState(() => loadState().context);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const [apiError, setApiError] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [conversationId, setConversationId] = useState(() =>
+    crypto.randomUUID(),
+  );
   const scrollRef = useRef(null);
   const recognitionRef = useRef(null);
 
-  // On mount, ping the API so we can show the error card immediately
+  // Persist messages + context across refresh
+  useEffect(() => {
+    saveState(messages, context);
+  }, [messages, context]);
+
+  // Ping the API on mount so error state appears immediately if backend is down
   useEffect(() => {
     let cancelled = false;
     getUnitCategoryCounts("2025")
@@ -65,6 +108,7 @@ export default function Assistant() {
     });
   }, [messages, loading]);
 
+  // --- Voice input (unchanged) ---
   useEffect(() => {
     if (!isVoiceSupported) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -105,97 +149,104 @@ export default function Assistant() {
     }
   };
 
-  const handleQuery = async (q) => {
-    const lower = q.toLowerCase();
+  // --- Chat ---
+  const send = async (text, decision = undefined) => {
+    const q = (text ?? input).trim();
+    if (!q) return;
+    if (isListening) recognitionRef.current?.stop();
+
+    // Add user message
+    const userMsg = { role: "user", text: q };
+    setMessages((m) => [...m, userMsg]);
+    if (decision === undefined) setInput("");
+    setLoading(true);
+
     try {
-      if (lower.includes("over-exploited") || lower.includes("focus")) {
-        const units = await getAreaOfFocus("2025");
-        return {
-          answer: `There are **${units.length} Over-Exploited talukas** in Maharashtra for 2025.`,
-          points: units.map((u) => `${u.unitName} (${u.districtName})`),
-          explanation:
-            "These have extraction exceeding 100% of extractable resource.",
-        };
-      }
-      if (lower.includes("how many")) {
-        const c = await getUnitCategoryCounts("2025");
-        return {
-          answer: `In 2025, Maharashtra has **${c.total} total units**.`,
-          points: [
-            `Safe: ${c.Safe}`,
-            `Semi-Critical: ${c["Semi-Critical"]}`,
-            `Critical: ${c.Critical}`,
-            `Over-Exploited: ${c["Over-Exploited"]}`,
-            `Saline: ${c.Saline}`,
-          ],
-          explanation: "Verified against CGWB 2025 block-wise categorization.",
-        };
-      }
-      if (lower.includes("stage")) {
-        return {
-          answer:
-            "Stage of extraction = (Extraction ÷ Extractable Resource) × 100.",
-          points: [
-            "Safe: ≤70%",
-            "Semi-Critical: 70–90%",
-            "Critical: 90–100%",
-            "Over-Exploited: >100%",
-          ],
-          explanation: "Higher values indicate greater groundwater stress.",
-        };
-      }
-      const districts = await getDistricts("2025");
-      const match = districts.find((d) => lower.includes(d.name.toLowerCase()));
-      if (match) {
-        return {
-          answer: `**${match.name}** is **${match.category}** with stage **${match.stage}%**.`,
-          points: [
-            `Extractable: ${match.extractable_bcm} BCM`,
-            `Extraction: ${match.extraction_bcm} BCM`,
-            `Recharge: ${match.recharge_bcm} BCM`,
-          ],
-          explanation: "From the 2025 CGWB assessment.",
-        };
-      }
-      return {
-        answer:
-          "I can answer about districts, over-exploited talukas, unit counts, or explain groundwater terms.",
-        points: ["Try: 'Which talukas are over-exploited?'"],
-        explanation: "Prototype mode.",
-      };
-    } catch (e) {
-      setApiError(e.message || "Failed to reach the API");
-      return {
-        answer: "Error reaching the API. Is the backend running?",
-        points: [e.message],
-        explanation: "",
-      };
+      const data = await askAssistant({
+        question: q,
+        language: i18n.language || "en",
+        context,
+        conversationId,
+        contextDecision: decision,
+      });
+      setMessages((m) => [...m, { role: "assistant", data }]);
+      if (data.context) setContext(data.context);
+    } catch (err) {
+      const msg = err.message?.includes("429")
+        ? "Too many requests. Please wait a moment and try again."
+        : err.message?.includes("400")
+          ? "That question could not be processed. Please check the wording and try again."
+          : "Could not reach the assistant. Make sure the backend is running.";
+      setMessages((m) => [
+        ...m,
+        {
+          role: "assistant",
+          data: {
+            answer: msg,
+            facts: [],
+            sources: [],
+            warnings: [],
+            followUps: [],
+          },
+        },
+      ]);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const send = async (text) => {
-    const q = text ?? input;
-    if (!q.trim()) return;
-    if (isListening) recognitionRef.current?.stop();
-    setMessages((m) => [...m, { role: "user", text: q }]);
+  const startNewChat = () => {
+    if (messages.length >= 2) {
+      const ok = window.confirm(
+        "This clears the current conversation. Continue?",
+      );
+      if (!ok) return;
+    }
+    setMessages([]);
+    setContext(null);
+    setConversationId(crypto.randomUUID());
     setInput("");
-    setLoading(true);
-    const reply = await handleQuery(q);
-    setMessages((m) => [...m, { role: "assistant", ...reply }]);
-    setLoading(false);
+    sessionStorage.removeItem(STORAGE_KEY);
   };
 
-  // Show error card immediately if the API is down
+  const readAloud = (text) => {
+    if (!("speechSynthesis" in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang =
+      { en: "en-IN", hi: "hi-IN", mr: "mr-IN" }[i18n.language] || "en-IN";
+    window.speechSynthesis.speak(u);
+  };
+
+  const handleClarification = (clarification, choice) => {
+    if (clarification.type === "confirm_context") {
+      const decision = choice === "continue" ? "continue" : "reset";
+      send(clarification.pendingQuestion, decision);
+    } else {
+      // Year or entity option: send it as a new question
+      send(choice);
+    }
+  };
+
+  const atLimit = messages.length >= MAX_MESSAGES;
+
   if (apiError) return <ApiError error={apiError} />;
   if (checking)
     return <div className="p-8 text-center text-muted">Loading…</div>;
 
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)] w-full">
-      <PageHeader
-        title="Groundwater Assistant"
-        subtitle="Ask about Maharashtra groundwater."
-      />
+      <div className="flex items-start justify-between">
+        <PageHeader
+          title="Groundwater Assistant"
+          subtitle="Ask about Maharashtra groundwater."
+        />
+        <button
+          onClick={startNewChat}
+          disabled={messages.length === 0}
+          className="btn-secondary text-xs h-9 disabled:opacity-50">
+          New chat
+        </button>
+      </div>
 
       <div
         ref={scrollRef}
@@ -230,43 +281,13 @@ export default function Assistant() {
                   </div>
                 </div>
               ) : (
-                <div key={i} className="flex justify-start">
-                  <div className="bg-subtle border border-border/50 rounded-2xl rounded-tl-sm px-5 py-4 max-w-[90%] text-sm">
-                    <p className="text-ink leading-relaxed">{m.answer}</p>
-                    <ul className="mt-3 space-y-1.5 list-disc list-inside">
-                      {m.points.map((p, j) => (
-                        <li key={j}>{p}</li>
-                      ))}
-                    </ul>
-                    <p className="mt-3 text-xs text-muted">{m.explanation}</p>
-                    <div className="mt-4 pt-3 border-t border-border/60 flex justify-between">
-                      <details>
-                        <summary className="text-xs text-teal cursor-pointer">
-                          Source
-                        </summary>
-                        <div className="mt-2 text-xs text-muted space-y-1">
-                          <p>GWRA-2025</p>
-                          <a
-                            href="https://ingres.iith.ac.in/home"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-teal flex items-center gap-1">
-                            Verify on INGRES{" "}
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        </div>
-                      </details>
-                      <button
-                        onClick={() => {
-                          const u = new SpeechSynthesisUtterance(m.answer);
-                          window.speechSynthesis.speak(u);
-                        }}
-                        className="text-xs text-muted hover:text-teal flex items-center gap-1">
-                        <Volume2 className="w-3.5 h-3.5" /> Read
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <AssistantMessage
+                  key={i}
+                  data={m.data}
+                  onFollowUp={(q) => send(q)}
+                  onClarify={handleClarification}
+                  onReadAloud={readAloud}
+                />
               ),
             )}
             {loading && (
@@ -302,15 +323,137 @@ export default function Assistant() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Ask a question..."
+          placeholder={
+            atLimit ? "Start a new chat to continue" : "Ask a question..."
+          }
+          disabled={atLimit}
+          maxLength={MAX_QUESTION_CHARS}
           className="flex-1 h-10 bg-transparent text-sm focus:outline-none"
         />
+        <span className="text-xs text-muted whitespace-nowrap">
+          {input.length}/{MAX_QUESTION_CHARS}
+        </span>
         <button
           onClick={() => send()}
-          disabled={!input.trim() || loading}
+          disabled={!input.trim() || loading || atLimit}
           className="btn-primary px-6 flex items-center gap-2">
           <Send className="w-4 h-4" /> Send
         </button>
+      </div>
+    </div>
+  );
+}
+
+function AssistantMessage({ data, onFollowUp, onClarify, onReadAloud }) {
+  if (!data) return null;
+
+  return (
+    <div className="flex justify-start">
+      <div className="bg-subtle border border-border/50 rounded-2xl rounded-tl-sm px-5 py-4 max-w-[90%] text-sm">
+        <p className="text-ink leading-relaxed">{data.answer}</p>
+
+        {/* Facts */}
+        {data.facts && data.facts.length > 0 && (
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {data.facts.map((f) => (
+              <div
+                key={f.key}
+                className="p-2 rounded-lg bg-white border border-border/40">
+                <p className="text-[10px] text-muted uppercase tracking-wide">
+                  {f.label}
+                </p>
+                <p className="text-sm font-semibold text-ink">{f.display}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Warnings */}
+        {data.warnings && data.warnings.length > 0 && (
+          <div className="mt-3 space-y-1">
+            {data.warnings.map((w) => (
+              <p key={w} className="text-xs text-semcritical">
+                ⚠ {WARNING_TEXT[w] || w}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {/* Clarification buttons */}
+        {data.clarification && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {data.clarification.type === "confirm_context" ? (
+              <>
+                <button
+                  onClick={() => onClarify(data.clarification, "continue")}
+                  className="btn-secondary text-xs">
+                  Continue with that
+                </button>
+                <button
+                  onClick={() => onClarify(data.clarification, "new")}
+                  className="btn-secondary text-xs">
+                  New question
+                </button>
+              </>
+            ) : (
+              data.clarification.options?.map((opt) => (
+                <button
+                  key={opt}
+                  onClick={() => onClarify(data.clarification, opt)}
+                  className="btn-secondary text-xs">
+                  {opt}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* Follow-ups */}
+        {data.followUps && data.followUps.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {data.followUps.map((q) => (
+              <button
+                key={q}
+                onClick={() => onFollowUp(q)}
+                className="text-xs px-3 py-1 rounded-full border border-teal/30 text-teal hover:bg-aqua/10 transition">
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Sources + read aloud */}
+        <div className="mt-4 pt-3 border-t border-border/60 flex justify-between">
+          <details>
+            <summary className="text-xs text-teal cursor-pointer">
+              Sources
+            </summary>
+            <div className="mt-2 text-xs text-muted space-y-1">
+              {(data.sources || []).map((s, j) => (
+                <p key={j}>
+                  {s.label} — {s.year} — {s.dataset}
+                  {s.verified === true
+                    ? " ✓"
+                    : s.verified === false
+                      ? " (unverified)"
+                      : ""}
+                </p>
+              ))}
+              <a
+                href={INGRES_HOME}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-teal flex items-center gap-1">
+                Verify on INGRES <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </details>
+          <button
+            onClick={() => onReadAloud(data.answer)}
+            className="text-xs text-muted hover:text-teal flex items-center gap-1">
+            <Volume2 className="w-3.5 h-3.5" /> Read
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -24,10 +24,10 @@
       "needsReview": false
     },
     {
-      "name": "Aurangabad",
+      "name": "Chhatrapati Sambhajinagar",
       "aliases": [
-        "Aurangabad",
         "Chhatrapati Sambhajinagar",
+        "Aurangabad",
         "Sambhajinagar"
       ],
       "needsReview": false
@@ -122,7 +122,6 @@
     {
       "name": "Mumbai City",
       "aliases": [
-        "Mumbai",
         "Mumbai City"
       ],
       "needsReview": false
@@ -270,38 +269,18 @@
   ],
   "devanagari_drafts": [
     {
-      "name": "Pune",
-      "devanagari": "पुणे",
-      "needsReview": true
-    },
-    {
-      "name": "Nashik",
-      "devanagari": "नाशिक",
-      "needsReview": true
-    },
-    {
-      "name": "Nagpur",
-      "devanagari": "नागपूर",
-      "needsReview": true
-    },
-    {
-      "name": "Aurangabad",
-      "devanagari": "औरंगाबाद",
-      "needsReview": true
-    },
-    {
       "name": "Ahmednagar",
       "devanagari": "अहमदनगर",
       "needsReview": true
     },
     {
-      "name": "Solapur",
-      "devanagari": "सोलापूर",
+      "name": "Ahmednagar",
+      "devanagari": "अहिल्यानगर",
       "needsReview": true
     },
     {
-      "name": "Kolhapur",
-      "devanagari": "कोल्हापूर",
+      "name": "Akola",
+      "devanagari": "अकोला",
       "needsReview": true
     },
     {
@@ -310,14 +289,198 @@
       "needsReview": true
     },
     {
-      "name": "Yavatmal",
-      "devanagari": "यवतमाळ",
+      "name": "Chhatrapati Sambhajinagar",
+      "devanagari": "औरंगाबाद",
+      "needsReview": true
+    },
+    {
+      "name": "Chhatrapati Sambhajinagar",
+      "devanagari": "छत्रपती संभाजीनगर",
+      "needsReview": true
+    },
+    {
+      "name": "Beed",
+      "devanagari": "बीड",
+      "needsReview": true
+    },
+    {
+      "name": "Bhandara",
+      "devanagari": "भंडारा",
+      "needsReview": true
+    },
+    {
+      "name": "Buldhana",
+      "devanagari": "बुलढाणा",
+      "needsReview": true
+    },
+    {
+      "name": "Chandrapur",
+      "devanagari": "चंद्रपूर",
+      "needsReview": true
+    },
+    {
+      "name": "Dhule",
+      "devanagari": "धुळे",
+      "needsReview": true
+    },
+    {
+      "name": "Gadchiroli",
+      "devanagari": "गडचिरोली",
+      "needsReview": true
+    },
+    {
+      "name": "Gondia",
+      "devanagari": "गोंदिया",
+      "needsReview": true
+    },
+    {
+      "name": "Hingoli",
+      "devanagari": "हिंगोली",
+      "needsReview": true
+    },
+    {
+      "name": "Jalgaon",
+      "devanagari": "जळगाव",
+      "needsReview": true
+    },
+    {
+      "name": "Jalna",
+      "devanagari": "जालना",
+      "needsReview": true
+    },
+    {
+      "name": "Kolhapur",
+      "devanagari": "कोल्हापूर",
+      "needsReview": true
+    },
+    {
+      "name": "Latur",
+      "devanagari": "लातूर",
+      "needsReview": true
+    },
+    {
+      "name": "Mumbai City",
+      "devanagari": "मुंबई",
+      "needsReview": true
+    },
+    {
+      "name": "Mumbai Suburban",
+      "devanagari": "मुंबई उपनगर",
+      "needsReview": true
+    },
+    {
+      "name": "Nagpur",
+      "devanagari": "नागपूर",
+      "needsReview": true
+    },
+    {
+      "name": "Nagpur",
+      "devanagari": "नागपुर",
+      "needsReview": true
+    },
+    {
+      "name": "Nanded",
+      "devanagari": "नांदेड",
+      "needsReview": true
+    },
+    {
+      "name": "Nandurbar",
+      "devanagari": "नंदुरबार",
+      "needsReview": true
+    },
+    {
+      "name": "Nashik",
+      "devanagari": "नाशिक",
+      "needsReview": true
+    },
+    {
+      "name": "Nashik",
+      "devanagari": "नासिक",
       "needsReview": true
     },
     {
       "name": "Dharashiv",
       "devanagari": "धाराशिव",
       "needsReview": true
+    },
+    {
+      "name": "Dharashiv",
+      "devanagari": "उस्मानाबाद",
+      "needsReview": true
+    },
+    {
+      "name": "Palghar",
+      "devanagari": "पालघर",
+      "needsReview": true
+    },
+    {
+      "name": "Parbhani",
+      "devanagari": "परभणी",
+      "needsReview": true
+    },
+    {
+      "name": "Pune",
+      "devanagari": "पुणे",
+      "needsReview": true
+    },
+    {
+      "name": "Raigad",
+      "devanagari": "रायगड",
+      "needsReview": true
+    },
+    {
+      "name": "Ratnagiri",
+      "devanagari": "रत्नागिरी",
+      "needsReview": true
+    },
+    {
+      "name": "Sangli",
+      "devanagari": "सांगली",
+      "needsReview": true
+    },
+    {
+      "name": "Satara",
+      "devanagari": "सातारा",
+      "needsReview": true
+    },
+    {
+      "name": "Sindhudurg",
+      "devanagari": "सिंधुदुर्ग",
+      "needsReview": true
+    },
+    {
+      "name": "Solapur",
+      "devanagari": "सोलापूर",
+      "needsReview": true
+    },
+    {
+      "name": "Thane",
+      "devanagari": "ठाणे",
+      "needsReview": true
+    },
+    {
+      "name": "Wardha",
+      "devanagari": "वर्धा",
+      "needsReview": true
+    },
+    {
+      "name": "Washim",
+      "devanagari": "वाशिम",
+      "needsReview": true
+    },
+    {
+      "name": "Yavatmal",
+      "devanagari": "यवतमाळ",
+      "needsReview": true
+    }
+  ],
+  "ambiguous_aliases": [
+    {
+      "alias": "Mumbai",
+      "districts": [
+        "Mumbai City",
+        "Mumbai Suburban"
+      ]
     }
   ]
 }

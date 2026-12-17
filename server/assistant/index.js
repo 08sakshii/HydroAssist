@@ -1,4 +1,9 @@
-import { CONFIG, SUPPORTED_LANGUAGES } from "./config.js";
+import {
+  CONFIG,
+  SUPPORTED_LANGUAGES,
+  SLOT_RULES,
+  MAX_CLARIFY_ATTEMPTS,
+} from "./config.js";
 import { normalizeQuestion, normalizeYearToken } from "./normalize.js";
 import {
   extractCategories,
@@ -6,12 +11,16 @@ import {
   resolveDistrictOrTaluka,
 } from "./entities.js";
 import { detectRefusal } from "./refusals.js";
+import { emptyContext, validateContext, idleState } from "./context.js";
 import {
-  emptyContext,
-  validateContext,
-  isDependentFollowUp,
-  idleState,
-} from "./context.js";
+  routeIntent,
+  extractSlots,
+  applySelection,
+  validateSlots,
+  INTENTS,
+} from "./intents.js";
+import { readFileSync } from "node:fs";
+import { makeT } from "./i18n.js";
 import {
   handleDistrictStatus,
   handleListUnits,
@@ -20,7 +29,47 @@ import {
   handleUnitCounts,
   handleExplainTerm,
   handleImprovementArithmetic,
+  handleExplainStatus,
 } from "./handlers.js";
+
+const NOTES = JSON.parse(
+  readFileSync(new URL("./notes.json", import.meta.url), "utf-8"),
+);
+
+// Handler table. Every intent in INTENTS must have an entry (see integrity test).
+export const HANDLERS = {
+  district_status: (ctx) =>
+    import("./handlers.js").then((m) => m.handleDistrictStatus(ctx)),
+  list_units: (ctx) =>
+    import("./handlers.js").then((m) => m.handleListUnits(ctx)),
+  unit_lookup: (ctx) =>
+    import("./handlers.js").then((m) => m.handleUnitLookup(ctx)),
+  unit_timeline: (ctx) =>
+    import("./handlers.js").then((m) => m.handleUnitTimeline(ctx)),
+  unit_counts: (ctx) =>
+    import("./handlers.js").then((m) => m.handleUnitCounts(ctx)),
+  compare_districts: (ctx) =>
+    import("./handlers.js").then((m) => m.handleCompareDistricts(ctx)),
+  trend_state: (ctx) =>
+    import("./handlers.js").then((m) => m.handleTrendState(ctx)),
+  trend_district: (ctx) =>
+    import("./handlers.js").then((m) => m.handleTrendDistrict(ctx)),
+  rank_districts: (ctx) =>
+    import("./handlers.js").then((m) => m.handleRankDistricts(ctx)),
+  data_sources: (ctx) =>
+    import("./handlers.js").then((m) => m.handleDataSources(ctx)),
+  help: (ctx) => import("./handlers.js").then((m) => m.handleHelp(ctx)),
+  general_options: (ctx) =>
+    import("./handlers.js").then((m) => m.handleGeneralOptions(ctx)),
+  explain_term: (ctx) =>
+    import("./handlers.js").then((m) => m.handleExplainTerm(ctx)),
+  explain_status: (ctx) =>
+    import("./handlers.js").then((m) => m.handleExplainStatus(ctx)),
+  improvement_arithmetic: (ctx) =>
+    import("./handlers.js").then((m) => m.handleImprovementArithmetic(ctx)),
+  unknown: (ctx) => import("./handlers.js").then((m) => m.handleUnknown(ctx)),
+  refuse: (ctx) => Promise.resolve(ctx.refusal),
+};
 
 export async function ask(input, deps) {
   const { db, now = () => Date.now(), templates, glossary } = deps;
@@ -28,6 +77,7 @@ export async function ask(input, deps) {
     ? input.language
     : "en";
   const nowMs = now();
+  const { t } = makeT(templates);
 
   const norm = normalizeQuestion(input.question);
   if (norm.error) {
@@ -47,14 +97,14 @@ export async function ask(input, deps) {
   }
   const { lower, question } = norm;
 
-  // 1. Refusals first (never hit the DB)
+  // 1. Refusals first
   const refusal = detectRefusal(lower);
   if (refusal) {
     return buildResponse({
       intent: "refuse",
       slots: {},
       language,
-      answer: refusal.reason,
+      answer: t(language, `refusal.${refusal.id}`),
       facts: [],
       sources: [],
       warnings: [],
@@ -65,200 +115,304 @@ export async function ask(input, deps) {
     });
   }
 
-  // 2. Validate incoming context
+  // 2. Context
   let ctx = validateContext(input.context, db);
-
-  // 3. Idle / expiry logic
   const idle = idleState(ctx, nowMs);
   if (idle === "expired") ctx = emptyContext();
 
-  // 4. Extract entities
+  // 3. Entities
   const categories = extractCategories(lower);
   const years = extractYearTokens(lower);
   const names = resolveDistrictOrTaluka(lower, db);
+  const ents = { categories, years, names };
 
-  // 5. Resolve year
-  const yearExplicit = years.resolved[0] || null;
-  const yearAmbiguous = years.ambiguous[0] || null;
-  const year =
-    yearExplicit || ctx.year || normalizeYearToken(input.uiYear) || null;
+  // 4. Idle-confirm
+  if (
+    idle === "idle_confirm" &&
+    names.length === 0 &&
+    categories.length === 0
+  ) {
+    const { isFollowUp } = await import("./intents.js");
+    if (isFollowUp(lower, ents)) {
+      const subject = ctx.district || ctx.unit || "a topic";
+      const confirmText = t(language, "clarify.context_confirm", { subject });
+      return buildResponse({
+        intent: "clarify",
+        slots: {},
+        language,
+        answer: confirmText,
+        facts: [],
+        sources: [],
+        warnings: [],
+        refused: false,
+        clarification: {
+          type: "confirm_context",
+          question: confirmText,
+          options: [
+            {
+              label: t(language, "clarify.context_continue"),
+              value: { kind: "context", decision: "continue" },
+            },
+            {
+              label: t(language, "clarify.context_reset"),
+              value: { kind: "context", decision: "reset" },
+            },
+          ],
+        },
+        followUps: [],
+        context: ctx,
+        pendingQuestion: question,
+      });
+    }
+  }
 
-  // 6. Idle-confirm for dependent follow-ups
-  if (idle === "idle_confirm" && isDependentFollowUp(lower, ctx)) {
+  // 5. Ambiguous year (2024-25 etc.)
+  if (years.ambiguous.length > 0 && years.resolved.length === 0) {
+    const y0 = years.ambiguous[0].split("-")[0].trim();
+    const a = `GWRA-${y0}`;
+    const b = `GWRA-${Number(y0) + 1}`;
+    const text = t(language, "clarify.year_ambiguous", {
+      token: years.ambiguous[0],
+      a,
+      b,
+    });
     return buildResponse({
       intent: "clarify",
       slots: {},
       language,
-      answer: `Earlier we looked at ${ctx.district || ctx.unit || "a topic"}. Do you want to continue with that context or start a new question?`,
+      answer: text,
       facts: [],
       sources: [],
       warnings: [],
       refused: false,
       clarification: {
-        type: "confirm_context",
-        summary: `Earlier we looked at ${ctx.district || ctx.unit || "a topic"}.`,
-        options: ["continue", "new"],
-        pendingQuestion: question,
+        type: "choose",
+        question: text,
+        options: [
+          { label: a, value: { kind: "year", year: a } },
+          { label: b, value: { kind: "year", year: b } },
+        ],
       },
       followUps: [],
       context: ctx,
     });
   }
 
-  // 7. Ambiguous year (e.g. 2024-25)
-  if (yearAmbiguous && !yearExplicit) {
-    const y0 = yearAmbiguous.split("-")[0].trim();
-    const a = `GWRA-${y0}`;
-    const b = `GWRA-${Number(y0) + 1}`;
-    return buildResponse({
-      intent: "clarify",
-      slots: {},
-      language,
-      answer: `"${yearAmbiguous}" could mean ${a} or ${b}. Which one?`,
-      facts: [],
-      sources: [],
-      warnings: [],
-      refused: false,
-      clarification: { type: "year", options: [a, b] },
-      followUps: [],
-      context: ctx,
-    });
-  }
-
-  // 8. Ambiguous name (same name in multiple districts, or district == taluka name)
+  // 6. Ambiguous name (Akola, etc.)
   if (names.some((n) => n.ambiguous || n.rows.length > 1)) {
     const all = names.flatMap((n) => n.rows);
-    const labels = [...new Set(all.map((r) => `${r.name} (${r.unit_level})`))];
+    const options = all.map((r) => ({
+      label: `${r.name} (${r.unit_level})`,
+      value:
+        r.unit_level === "district"
+          ? { kind: "district", id: r.unit_key }
+          : { kind: "unit", unitKey: r.unit_key },
+    }));
+    if (ctx.clarifyAttempts >= MAX_CLARIFY_ATTEMPTS) {
+      return buildResponse({
+        intent: "unknown",
+        slots: {},
+        language,
+        answer: t(language, "clarify.akola_loop"),
+        facts: [],
+        sources: [],
+        warnings: [],
+        refused: false,
+        clarification: null,
+        followUps: [
+          "Akola district status",
+          "Akola taluka category",
+          "Pune district stage",
+        ],
+        context: { ...ctx, clarifyAttempts: 0 },
+      });
+    }
+    const text = t(language, "clarify.name_ambiguous", {
+      token: names[0].token,
+      options: options.map((o) => o.label).join(", "),
+    });
     return buildResponse({
       intent: "clarify",
       slots: {},
       language,
-      answer: `"${names[0].token}" could refer to: ${labels.join(", ")}. Which one did you mean?`,
+      answer: text,
       facts: [],
       sources: [],
       warnings: [],
       refused: false,
-      clarification: { type: "entity", options: labels },
+      clarification: {
+        type: "choose",
+        question: text,
+        options,
+      },
       followUps: [],
-      context: ctx,
+      context: { ...ctx, clarifyAttempts: (ctx.clarifyAttempts || 0) + 1 },
+      pendingQuestion: question,
     });
   }
 
-  // 9. Pick intent
-  const intent = pickIntent(lower, { categories, years, names });
-
-  // 10. Resolve the default year if none was given
-  const defaultYear = resolveDefaultYear(db, intent);
-  const effectiveYear = year || defaultYear;
-  const warnings = [];
-  if (!yearExplicit && effectiveYear) warnings.push("default_year_used");
-
-  // 11. Resolve the primary entity
-  const districtRow =
-    names.find((n) => n.rows[0]?.unit_level === "district")?.rows[0] || null;
-  const unitRow =
-    names.find((n) => n.rows[0]?.unit_level === "taluka")?.rows[0] || null;
-  const districtKey = districtRow?.unit_key || ctx.district || null;
-  const unitKey = unitRow?.unit_key || ctx.unit || null;
-
-  // 12. Dispatch
-  let result;
-  switch (intent) {
-    case "district_status":
-      result = districtKey
-        ? handleDistrictStatus({
-            db,
-            districtKey,
-            year: effectiveYear,
-            language,
-          })
-        : {
-            answer: "Which district would you like the status for?",
-            facts: [],
-            sources: [],
-            slots: {},
-          };
-      break;
-    case "list_units": {
-      const category = categories[0] || "Over-Exploited";
-      result = handleListUnits({
-        db,
-        districtKey,
-        category,
-        year: effectiveYear,
-        language,
-      });
-      break;
+  // 7. Structured selection from a previous clarification
+  let selectionSlots = null;
+  if (input.selection) {
+    selectionSlots = applySelection(input.selection, db);
+    if (selectionSlots === null) {
+      selectionSlots = {};
     }
-    case "unit_lookup":
-      result = unitKey
-        ? handleUnitLookup({ db, unitKey, year: effectiveYear, language })
-        : {
-            answer: "Which taluka would you like me to look up?",
-            facts: [],
-            sources: [],
-            slots: {},
-          };
-      break;
-    case "unit_timeline":
-      result = unitKey
-        ? handleUnitTimeline({ db, unitKey, language })
-        : {
-            answer: "Which taluka would you like the timeline for?",
-            facts: [],
-            sources: [],
-            slots: {},
-          };
-      break;
-    case "unit_counts":
-      result = handleUnitCounts({ db, year: effectiveYear, language });
-      break;
-    case "explain_term": {
-      const term = extractTerm(lower) || "Stage of Extraction";
-      result = handleExplainTerm({ db, term, language, glossary });
-      break;
-    }
-    case "improvement_arithmetic":
-      result = districtKey
-        ? handleImprovementArithmetic({
-            db,
-            districtKey,
-            year: effectiveYear,
-            language,
-          })
-        : {
-            answer: "Which district would you like improvement arithmetic for?",
-            facts: [],
-            sources: [],
-            slots: {},
-          };
-      break;
-    default:
-      result = {
-        answer:
-          "I did not understand that question. Try: 'Which talukas are over-exploited?', 'What is the status of Pune?', 'How many units in 2024?', or 'Explain stage of extraction'.",
-        facts: [],
-        sources: [],
-        slots: {},
-        followUps: [
-          "Which talukas are over-exploited?",
-          "What is the status of Pune?",
-          "How many units in 2024?",
-          "Explain stage of extraction",
-        ],
-      };
+  }
+  if (selectionSlots?.contextDecision === "reset") ctx = emptyContext();
+
+  // 8. Route
+  const routed = routeIntent(lower, ents, ctx);
+  let intent = routed.intent;
+  const followUp = routed.followUp;
+
+  const yearOnly =
+    years.resolved.length > 0 && names.length === 0 && categories.length === 0;
+  if (yearOnly && followUp && ctx.lastIntent && ctx.lastIntent !== "unknown") {
+    intent = ctx.lastIntent;
   }
 
-  // 13. Language warning for hi/mr
-  if (language !== "en") warnings.push("machine_translated");
+  // 9. Slots
+  const slots = extractSlots(lower, ents);
+  if (selectionSlots) Object.assign(slots, selectionSlots);
 
-  // 14. Update context
+  if (followUp && selectionSlots?.contextDecision !== "reset") {
+    if (!slots.district && ctx.district) slots.district = ctx.district;
+    if (!slots.unit && ctx.unit) slots.unit = ctx.unit;
+    if (!slots.category && ctx.category) slots.category = ctx.category;
+    if (!slots.year && ctx.year) slots.year = ctx.year;
+  }
+
+  // 10. Year precedence
+  let year = slots.year || null;
+  let yearSource = year ? "explicit" : null;
+  if (!year && followUp && ctx.year) {
+    year = ctx.year;
+    yearSource = "context";
+  }
+  if (!year && input.uiYear) {
+    const y = normalizeYearToken(input.uiYear);
+    if (y) {
+      year = y;
+      yearSource = "uiYear";
+    }
+  }
+  if (!year) {
+    year = resolveDefaultYear(db, intent);
+    yearSource = "default";
+  }
+
+  // 11. Required slots check
+  const { missing } = validateSlots(intent, { ...slots, year });
+  if (missing.length > 0) {
+    const text = t(language, "clarify.need_more", {
+      missing: missing.join(", "),
+    });
+    return buildResponse({
+      intent: "clarify",
+      slots: {},
+      language,
+      answer: text,
+      facts: [],
+      sources: [],
+      warnings: [],
+      refused: false,
+      clarification: {
+        type: "choose",
+        question: text,
+        options: [
+          {
+            label: t(language, "clarify.start_over"),
+            value: { kind: "context", decision: "reset" },
+          },
+        ],
+      },
+      followUps: [],
+      context: ctx,
+      pendingQuestion: question,
+    });
+  }
+
+  // 12. Interpretation string
+  const interpretationParts = [];
+  if (intent === "list_units") {
+    if (slots.category) interpretationParts.push(`${slots.category} talukas`);
+    if (slots.district)
+      interpretationParts.push(`in ${labelDistrict(db, slots.district)}`);
+  } else if (
+    intent === "district_status" ||
+    intent === "trend_district" ||
+    intent === "explain_status" ||
+    intent === "improvement_arithmetic"
+  ) {
+    if (slots.district)
+      interpretationParts.push(`${labelDistrict(db, slots.district)} district`);
+  } else if (intent === "unit_lookup" || intent === "unit_timeline") {
+    if (slots.unit)
+      interpretationParts.push(`${labelUnit(db, slots.unit)} taluka`);
+  }
+  if (
+    year &&
+    (yearSource === "default" ||
+      yearSource === "context" ||
+      yearSource === "uiYear")
+  ) {
+    interpretationParts.push(year);
+  }
+  const interpretation = interpretationParts.length
+    ? `I understood: ${interpretationParts.join(", ")}.`
+    : null;
+
+  // 13. Dispatch
+  const handlerCtx = {
+    db,
+    districtKey: slots.district || null,
+    districtKeys: slots.districts || null,
+    unitKey: slots.unit || null,
+    subject: slots.subject || null,
+    category: slots.category || null,
+    year,
+    yearSource,
+    topN: slots.topN || 5,
+    term: slots.term || null,
+    language,
+    glossary,
+    templates,
+    t,
+    ctx,
+    lower,
+    question,
+    notes: NOTES,
+  };
+  const result = await (HANDLERS[intent] || HANDLERS.unknown)(handlerCtx);
+
+  // 14. Warnings
+  const warnings = new Set(result.warnings || []);
+  if (!slots.year && year) warnings.add("default_year_used");
+  if (year && yearSource === "default") {
+    const newer = newerYearExists(db, intent, year);
+    if (newer) warnings.add("newer_year_available");
+  }
+  if (year && isYearUnverified(db, intent, year)) {
+    warnings.add(
+      intent === "list_units" ||
+        intent === "unit_lookup" ||
+        intent === "unit_timeline" ||
+        intent === "unit_counts"
+        ? "year_not_source_checked"
+        : "year_unverified_district",
+    );
+  }
+  if (language !== "en") warnings.add("machine_translated");
+
+  // 15. Update context
   const newCtx = {
     ...ctx,
-    district: districtKey || ctx.district,
-    unit: unitKey || ctx.unit,
-    year: effectiveYear || ctx.year,
-    category: categories[0] || ctx.category,
+    district: slots.district || (followUp ? ctx.district : null),
+    unit: slots.unit || (followUp ? ctx.unit : null),
+    year: year || ctx.year,
+    category: slots.category || (followUp ? ctx.category : null),
+    districts: slots.districts || ctx.districts,
     shownUnits: result.slots?.shownUnits || ctx.shownUnits,
     lastIntent: intent,
     turns: [
@@ -267,14 +421,14 @@ export async function ask(input, deps) {
     ].slice(-CONFIG.MAX_TURNS_KEPT),
     turnCount: (ctx.turnCount || 0) + 1,
     lastTurnAt: new Date(nowMs).toISOString(),
+    clarifyAttempts: 0,
   };
   if (newCtx.turnCount > CONFIG.MAX_MESSAGES_PER_CHAT) {
     return buildResponse({
       intent: "chat_full",
       slots: {},
       language,
-      answer:
-        "This chat has reached its message limit. Please start a new chat.",
+      answer: t(language, "clarify.chat_full"),
       facts: [],
       sources: [],
       warnings: ["chat_full"],
@@ -287,106 +441,105 @@ export async function ask(input, deps) {
 
   return buildResponse({
     intent,
-    slots: result.slots || {},
+    slots: {
+      ...result.slots,
+      district: slots.district,
+      unit: slots.unit,
+      year,
+    },
     language,
     answer: result.answer,
     facts: result.facts || [],
     table: result.table || null,
     sources: result.sources || [],
-    warnings: [...new Set(warnings)],
+    warnings: [...warnings],
     refused: false,
     clarification: null,
     followUps: result.followUps || [],
+    interpretation,
     context: newCtx,
   });
 }
 
-function pickIntent(lower, ents) {
-  if (/\bwhy\b/.test(lower)) return "explain_status";
-  if (
-    /\bwhat can be done|how to improve|improve|reduce extraction\b/.test(lower)
-  )
-    return "improvement_arithmetic";
-  if (/\b(data source|sources)\b/.test(lower)) return "data_sources";
-  if (/\b(help|hello|hi|namaste)\b/.test(lower) && lower.length < 25)
-    return "help";
-  if (/\b(compare|vs\.?|versus)\b/.test(lower)) return "compare_districts";
-  if (
-    /\b(trend|over the years|history|change)\b/.test(lower) &&
-    !/\bwhy\b/.test(lower)
-  )
-    return "trend_state";
-  if (/\b(how many|count|total units|number of units)\b/.test(lower))
-    return "unit_counts";
-  if (/\b(timeline|category over years|history of)\b/.test(lower))
-    return "unit_timeline";
-  if (ents.names.length > 0 && ents.categories.length > 0) return "list_units";
-  if (ents.categories.length > 0) return "list_units";
-
-  // Distinguish district vs taluka for status/lookup questions.
-  if (ents.names.length > 0) {
-    const isTaluka = ents.names.some((n) =>
-      n.rows.some((r) => r.unit_level === "taluka"),
-    );
-    const isDistrict = ents.names.some((n) =>
-      n.rows.some((r) => r.unit_level === "district"),
-    );
-    if (isTaluka && !isDistrict) return "unit_lookup";
-    if (isDistrict) return "district_status";
-    // If ambiguous (district + taluka), fall back to clarify via the earlier check.
-    return "unit_lookup";
-  }
-
-  if (/\bexplain\b|\bwhat is\b|\bmeaning of\b/.test(lower))
-    return "explain_term";
-  return "unknown";
-}
-
 function resolveDefaultYear(db, intent) {
+  const policy = CONFIG.DEFAULT_YEAR_POLICY;
   const districtIntent = [
     "district_status",
     "compare_districts",
     "trend_state",
+    "trend_district",
     "improvement_arithmetic",
     "explain_status",
+    "rank_districts",
   ].includes(intent);
   if (districtIntent) {
+    const column =
+      policy === "latest_available" ? "has_district" : "district_verified";
     const row = db
       .prepare(
-        "SELECT year_label FROM assessment_year WHERE district_verified=1 ORDER BY year_label DESC LIMIT 1",
+        `SELECT year_label FROM assessment_year WHERE ${column}=1 ORDER BY year_label DESC LIMIT 1`,
       )
       .get();
     return row ? row.year_label : null;
   }
-  // Taluka-level intents: use the latest year with taluka data.
+  const column =
+    policy === "latest_available" ? "has_taluka" : "taluka_verified";
   const row = db
     .prepare(
-      "SELECT year_label FROM assessment_year WHERE has_taluka=1 ORDER BY year_label DESC LIMIT 1",
+      `SELECT year_label FROM assessment_year WHERE ${column}=1 ORDER BY year_label DESC LIMIT 1`,
     )
     .get();
   return row ? row.year_label : null;
 }
 
-function extractTerm(lower) {
-  const terms = [
-    "stage of extraction",
-    "extractable resource",
-    "natural discharges",
-    "recharge",
-    "over-exploited",
-    "critical",
-    "semi-critical",
-    "safe",
-    "saline",
-  ];
-  for (const t of terms) {
-    if (lower.includes(t))
-      return t
-        .split(" ")
-        .map((w) => w[0].toUpperCase() + w.slice(1))
-        .join(" ");
-  }
-  return null;
+function newerYearExists(db, intent, year) {
+  const districtIntent = [
+    "district_status",
+    "compare_districts",
+    "trend_state",
+    "trend_district",
+    "improvement_arithmetic",
+    "explain_status",
+    "rank_districts",
+  ].includes(intent);
+  const column = districtIntent ? "has_district" : "has_taluka";
+  const row = db
+    .prepare(
+      `SELECT year_label FROM assessment_year WHERE ${column}=1 AND year_label > ? ORDER BY year_label DESC LIMIT 1`,
+    )
+    .get(year);
+  return row ? row.year_label : null;
+}
+
+function isYearUnverified(db, intent, year) {
+  const districtIntent = [
+    "district_status",
+    "compare_districts",
+    "trend_state",
+    "trend_district",
+    "improvement_arithmetic",
+    "explain_status",
+    "rank_districts",
+  ].includes(intent);
+  const column = districtIntent ? "district_verified" : "taluka_verified";
+  const row = db
+    .prepare(`SELECT ${column} AS v FROM assessment_year WHERE year_label = ?`)
+    .get(year);
+  return !row || !row.v;
+}
+
+function labelDistrict(db, key) {
+  const r = db
+    .prepare("SELECT name FROM assessment_unit WHERE unit_key = ?")
+    .get(key);
+  return r ? r.name : key;
+}
+
+function labelUnit(db, key) {
+  const r = db
+    .prepare("SELECT name FROM assessment_unit WHERE unit_key = ?")
+    .get(key);
+  return r ? r.name : key;
 }
 
 function buildResponse(obj) {
@@ -402,6 +555,7 @@ function buildResponse(obj) {
     answeredBy: obj.answeredBy || "rules",
     refused: !!obj.refused,
     clarification: obj.clarification || null,
+    interpretation: obj.interpretation || null,
     followUps: obj.followUps || [],
     context: obj.context || emptyContext(),
   };
