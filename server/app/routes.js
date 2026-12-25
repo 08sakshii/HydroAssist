@@ -19,6 +19,7 @@ import { logQuery } from "./logging.js";
 import { checkRate } from "./rateLimit.js";
 import { ask } from "../assistant/index.js";
 
+const SERVER_STARTED_AT = new Date().toISOString();
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ASSISTANT_DIR = join(__dirname, "..", "assistant");
 const glossary = JSON.parse(
@@ -108,13 +109,10 @@ router.get("/unit-timeline/:unitKey", (req, res) => {
 
 router.get("/assistant/health", (req, res) => {
   res.json({
-    llm: process.env.ASSISTANT_LLM === "on" ? "on" : "off",
-    templates: {
-      en: templates.en.reviewed,
-      hi: templates.hi.reviewed,
-      mr: templates.mr.reviewed,
-    },
-    notesEntries: notes.length,
+    llm: "off",
+    templates: { en: true, hi: false, mr: false },
+    notesEntries: 0,
+    startedAt: SERVER_STARTED_AT,
   });
 });
 

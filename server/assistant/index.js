@@ -17,6 +17,7 @@ import {
   extractSlots,
   applySelection,
   validateSlots,
+  isYearOnly,
   INTENTS,
 } from "./intents.js";
 import { readFileSync } from "node:fs";
@@ -36,7 +37,6 @@ const NOTES = JSON.parse(
   readFileSync(new URL("./notes.json", import.meta.url), "utf-8"),
 );
 
-// Handler table. Every intent in INTENTS must have an entry (see integrity test).
 export const HANDLERS = {
   district_status: (ctx) =>
     import("./handlers.js").then((m) => m.handleDistrictStatus(ctx)),
@@ -71,6 +71,11 @@ export const HANDLERS = {
   refuse: (ctx) => Promise.resolve(ctx.refusal),
 };
 
+// Return a response without touching ctx (failed/unanswered turns).
+function unchanged(ctx) {
+  return ctx || emptyContext();
+}
+
 export async function ask(input, deps) {
   const { db, now = () => Date.now(), templates, glossary } = deps;
   const language = SUPPORTED_LANGUAGES.includes(input.language)
@@ -92,12 +97,12 @@ export async function ask(input, deps) {
       refused: false,
       clarification: null,
       followUps: [],
-      context: emptyContext(),
+      context: unchanged(validateContext(input.context, db)),
     });
   }
   const { lower, question } = norm;
 
-  // 1. Refusals first
+  // 1. Refusals (do NOT update context).
   const refusal = detectRefusal(lower);
   if (refusal) {
     return buildResponse({
@@ -111,7 +116,7 @@ export async function ask(input, deps) {
       refused: true,
       clarification: null,
       followUps: [],
-      context: emptyContext(),
+      context: unchanged(validateContext(input.context, db)),
     });
   }
 
@@ -126,7 +131,11 @@ export async function ask(input, deps) {
   const names = resolveDistrictOrTaluka(lower, db);
   const ents = { categories, years, names };
 
-  // 4. Idle-confirm
+  const wantsDistrictWord = /\bdistrict\b/.test(lower);
+  const wantsTalukaWord = /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower);
+  const talukasInX = /\btalukas?\s+(?:in|of)\b/.test(lower);
+
+  // 4. Idle-confirm (clarify — ctx unchanged).
   if (
     idle === "idle_confirm" &&
     names.length === 0 &&
@@ -166,7 +175,7 @@ export async function ask(input, deps) {
     }
   }
 
-  // 5. Ambiguous year (2024-25 etc.)
+  // 5. Ambiguous year (clarify — ctx unchanged).
   if (years.ambiguous.length > 0 && years.resolved.length === 0) {
     const y0 = years.ambiguous[0].split("-")[0].trim();
     const a = `GWRA-${y0}`;
@@ -198,16 +207,72 @@ export async function ask(input, deps) {
     });
   }
 
-  // 6. Ambiguous name (Akola, etc.)
-  if (names.some((n) => n.ambiguous || n.rows.length > 1)) {
-    const all = names.flatMap((n) => n.rows);
-    const options = all.map((r) => ({
-      label: `${r.name} (${r.unit_level})`,
-      value:
-        r.unit_level === "district"
-          ? { kind: "district", id: r.unit_key }
-          : { kind: "unit", unitKey: r.unit_key },
-    }));
+  // 6. Ambiguous name policy (district preference / level hint / same-level clarify)
+  let pendingNote = null;
+  const ambiguousHits = names.filter(
+    (n) => n.ambiguous || n.rows.length > 1,
+  );
+
+  if (ambiguousHits.length > 0 && !input.selection) {
+    const allRows = ambiguousHits.flatMap((n) => n.rows);
+    const districtRows = allRows.filter((r) => r.unit_level === "district");
+    const talukaRows = allRows.filter((r) => r.unit_level === "taluka");
+
+    if (talukasInX || wantsDistrictWord) {
+      if (districtRows.length > 0) {
+        names.length = 0;
+        names.push({
+          token: ambiguousHits[0].token,
+          rows: districtRows,
+          exact: true,
+          ambiguous: districtRows.length > 1,
+        });
+      }
+    } else if (wantsTalukaWord) {
+      if (talukaRows.length > 0) {
+        names.length = 0;
+        names.push({
+          token: ambiguousHits[0].token,
+          rows: talukaRows,
+          exact: true,
+          ambiguous: talukaRows.length > 1,
+        });
+      }
+    } else if (districtRows.length > 0 && talukaRows.length > 0) {
+      names.length = 0;
+      names.push({
+        token: ambiguousHits[0].token,
+        rows: districtRows,
+        exact: true,
+        ambiguous: false,
+      });
+      const dRow = districtRows[0];
+      pendingNote = `Showing ${dRow.name} district. There is also a taluka named ${dRow.name}; ask '${dRow.name} taluka' to see it.`;
+    }
+  }
+
+  const stillAmbiguous = names.filter(
+    (n) => n.ambiguous || n.rows.length > 1,
+  );
+  if (stillAmbiguous.length > 0 && !input.selection) {
+    const all = stillAmbiguous.flatMap((n) => n.rows);
+    const options = all.map((r) => {
+      let label = `${r.name} (${r.unit_level})`;
+      if (r.unit_level === "taluka" && r.parent_id) {
+        const p = db
+          .prepare("SELECT name FROM assessment_unit WHERE id = ?")
+          .get(r.parent_id);
+        if (p) label = `${r.name} (${r.unit_level}, ${p.name} district)`;
+      }
+      return {
+        label,
+        value:
+          r.unit_level === "district"
+            ? { kind: "district", id: r.unit_key }
+            : { kind: "unit", unitKey: r.unit_key },
+      };
+    });
+
     if (ctx.clarifyAttempts >= MAX_CLARIFY_ATTEMPTS) {
       return buildResponse({
         intent: "unknown",
@@ -228,7 +293,7 @@ export async function ask(input, deps) {
       });
     }
     const text = t(language, "clarify.name_ambiguous", {
-      token: names[0].token,
+      token: stillAmbiguous[0].token,
       options: options.map((o) => o.label).join(", "),
     });
     return buildResponse({
@@ -240,24 +305,18 @@ export async function ask(input, deps) {
       sources: [],
       warnings: [],
       refused: false,
-      clarification: {
-        type: "choose",
-        question: text,
-        options,
-      },
+      clarification: { type: "choose", question: text, options },
       followUps: [],
       context: { ...ctx, clarifyAttempts: (ctx.clarifyAttempts || 0) + 1 },
       pendingQuestion: question,
     });
   }
 
-  // 7. Structured selection from a previous clarification
+  // 7. Structured selection
   let selectionSlots = null;
   if (input.selection) {
     selectionSlots = applySelection(input.selection, db);
-    if (selectionSlots === null) {
-      selectionSlots = {};
-    }
+    if (selectionSlots === null) selectionSlots = {};
   }
   if (selectionSlots?.contextDecision === "reset") ctx = emptyContext();
 
@@ -266,27 +325,26 @@ export async function ask(input, deps) {
   let intent = routed.intent;
   const followUp = routed.followUp;
 
-  const yearOnly =
-    years.resolved.length > 0 && names.length === 0 && categories.length === 0;
-  if (yearOnly && followUp && ctx.lastIntent && ctx.lastIntent !== "unknown") {
-    intent = ctx.lastIntent;
-  }
-
   // 9. Slots
   const slots = extractSlots(lower, ents);
   if (selectionSlots) Object.assign(slots, selectionSlots);
 
+  // Inherit entity slots only for follow-ups (never for a fresh question).
+  const yearOnly = isYearOnly(ents);
   if (followUp && selectionSlots?.contextDecision !== "reset") {
-    if (!slots.district && ctx.district) slots.district = ctx.district;
-    if (!slots.unit && ctx.unit) slots.unit = ctx.unit;
+    if (!slots.district && ctx.district && !slots.unit)
+      slots.district = ctx.district;
+    if (!slots.unit && ctx.unit && !slots.district)
+      slots.unit = ctx.unit;
     if (!slots.category && ctx.category) slots.category = ctx.category;
-    if (!slots.year && ctx.year) slots.year = ctx.year;
   }
 
-  // 10. Year precedence
+  // 10. Year precedence: explicit > inherited (only year-only follow-up OR
+  //     same intent as previous) > uiYear > default policy.
   let year = slots.year || null;
   let yearSource = year ? "explicit" : null;
-  if (!year && followUp && ctx.year) {
+  const sameIntentAsBefore = !!(ctx.lastIntent && intent === ctx.lastIntent);
+  if (!year && followUp && ctx.year && (yearOnly || sameIntentAsBefore)) {
     year = ctx.year;
     yearSource = "context";
   }
@@ -302,7 +360,7 @@ export async function ask(input, deps) {
     yearSource = "default";
   }
 
-  // 11. Required slots check
+  // 11. Required slots check (clarify — ctx unchanged).
   const { missing } = validateSlots(intent, { ...slots, year });
   if (missing.length > 0) {
     const text = t(language, "clarify.need_more", {
@@ -386,6 +444,11 @@ export async function ask(input, deps) {
   };
   const result = await (HANDLERS[intent] || HANDLERS.unknown)(handlerCtx);
 
+  let finalAnswer = result.answer;
+  if (pendingNote) {
+    finalAnswer = `${finalAnswer} ${pendingNote}`;
+  }
+
   // 14. Warnings
   const warnings = new Set(result.warnings || []);
   if (!slots.year && year) warnings.add("default_year_used");
@@ -405,24 +468,29 @@ export async function ask(input, deps) {
   }
   if (language !== "en") warnings.add("machine_translated");
 
-  // 15. Update context
-  const newCtx = {
-    ...ctx,
-    district: slots.district || (followUp ? ctx.district : null),
-    unit: slots.unit || (followUp ? ctx.unit : null),
-    year: year || ctx.year,
-    category: slots.category || (followUp ? ctx.category : null),
-    districts: slots.districts || ctx.districts,
-    shownUnits: result.slots?.shownUnits || ctx.shownUnits,
-    lastIntent: intent,
-    turns: [
-      ...ctx.turns,
-      { question, intent, slots: result.slots || {} },
-    ].slice(-CONFIG.MAX_TURNS_KEPT),
-    turnCount: (ctx.turnCount || 0) + 1,
-    lastTurnAt: new Date(nowMs).toISOString(),
-    clarifyAttempts: 0,
-  };
+  // 15. Update context ONLY on a real answer (not unknown).
+  //     (Clarify / refuse / invalid returned earlier with ctx unchanged.)
+  const isRealAnswer = intent !== "unknown";
+  const newCtx = isRealAnswer
+    ? {
+        ...ctx,
+        district: slots.district || (followUp ? ctx.district : null),
+        unit: slots.unit || (followUp ? ctx.unit : null),
+        year: year || ctx.year,
+        category: slots.category || (followUp ? ctx.category : null),
+        districts: slots.districts || ctx.districts,
+        shownUnits: result.slots?.shownUnits || ctx.shownUnits,
+        lastIntent: intent,
+        turns: [
+          ...ctx.turns,
+          { question, intent, slots: result.slots || {} },
+        ].slice(-CONFIG.MAX_TURNS_KEPT),
+        turnCount: (ctx.turnCount || 0) + 1,
+        lastTurnAt: new Date(nowMs).toISOString(),
+        clarifyAttempts: 0,
+      }
+    : ctx;
+
   if (newCtx.turnCount > CONFIG.MAX_MESSAGES_PER_CHAT) {
     return buildResponse({
       intent: "chat_full",
@@ -448,7 +516,7 @@ export async function ask(input, deps) {
       year,
     },
     language,
-    answer: result.answer,
+    answer: finalAnswer,
     facts: result.facts || [],
     table: result.table || null,
     sources: result.sources || [],

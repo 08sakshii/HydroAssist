@@ -176,29 +176,26 @@ export async function getUnitTimeline(unitKey) {
 export async function getYears() {
   return fetchJson(`/years`);
 }
-export async function askAssistant({
-  question,
-  language,
-  context,
-  uiYear,
-  conversationId,
-  contextDecision,
-}) {
+export async function askAssistant(payload) {
+  const body = {
+    question: payload.question,
+    language: payload.language || "en",
+    context: payload.context || null,
+    uiYear: payload.uiYear || null,
+    conversationId: payload.conversationId || null,
+    contextDecision: payload.contextDecision || null,
+  };
+  if (payload.selection !== undefined && payload.selection !== null) {
+    body.selection = payload.selection;
+  }
   const res = await fetch(`${API_BASE}/assistant/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      question,
-      language,
-      context,
-      uiYear,
-      conversationId,
-      contextDecision,
-    }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(err.message || `HTTP ${res.status}`);
+    const text = await res.text().catch(() => "");
+    throw new Error(`Assistant request failed (${res.status}): ${text}`);
   }
   return res.json();
 }

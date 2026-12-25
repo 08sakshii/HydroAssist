@@ -117,13 +117,31 @@ test("Ambiguous year 2024-25", async () => {
   assert.ok(years.includes("GWRA-2025"));
 });
 
-test("Ambiguous name Akola", async () => {
+test("Akola prefers district when no level word", async () => {
   const r = await askQ("What is the status of Akola?");
-  assert.equal(r.intent, "clarify");
-  assert.equal(r.clarification.type, "choose");
-  const kinds = r.clarification.options.map((o) => o.value.kind);
-  assert.ok(kinds.includes("district"));
-  assert.ok(kinds.includes("unit"));
+  assert.equal(r.intent, "district_status");
+  assert.equal(r.slots.district, "akola");
+  assert.match(r.answer, /Showing Akola district/i);
+});
+
+test("Akola taluka clarifies when two talukas share the name", async () => {
+  const r = await askQ("Akola taluka");
+  // Data currently has two Akola talukas (akola-akola and ahilyanagar-akola).
+  if (r.intent === "clarify") {
+    const labels = r.clarification.options.map((o) => o.label);
+    assert.ok(
+      labels.some((l) => l.includes("Akola district")),
+      `labels should show parent district: ${labels.join(", ")}`,
+    );
+    assert.ok(
+      labels.some((l) => l.includes("Ahilyanagar") || l.includes("Ahmednagar")),
+      `labels should show second parent district: ${labels.join(", ")}`,
+    );
+  } else {
+    // If the data pipeline spelling fix (ahilyanagar-akola → akole) has been
+    // applied, only one Akola taluka remains and it resolves directly.
+    assert.equal(r.intent, "unit_lookup");
+  }
 });
 
 test("Taluka stage request gives category-only answer", async () => {

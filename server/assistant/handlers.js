@@ -38,6 +38,17 @@ function getCategoryCountsForDistrict(db, districtKey, year) {
     .all(districtKey, year);
 }
 
+// Helper to build facts for category counts
+function buildCategoryFacts(counts) {
+  return counts.map((c) => ({
+    key: `count_${c.category.toLowerCase().replace(/[^a-z]+/g, "_")}`,
+    label: `${c.category} talukas`,
+    value: c.n,
+    unit: "",
+    display: String(c.n),
+  }));
+}
+
 // ---------- district_status ----------
 export function handleDistrictStatus({ db, districtKey, year, language, t }) {
   const row = getDistrictRow(db, districtKey, year);
@@ -100,6 +111,7 @@ export function handleDistrictStatus({ db, districtKey, year, language, t }) {
       unit: "BCM",
       display: `${toBcm(row.extraction_total_ham)} BCM`,
     },
+    ...buildCategoryFacts(counts),
   ];
   const countsText = counts.map((c) => `${c.category} ${c.n}`).join(", ");
   const answer =
@@ -533,8 +545,8 @@ export function handleExplainStatus({
   year,
   language,
   t,
+  lower,
 }) {
-  // Resolve the subject to a district row. If the subject is a unit, find its parent district.
   let district = districtKey;
   let unitName = null;
   const unitKeyToUse = unitKey || subject;
@@ -594,7 +606,30 @@ export function handleExplainStatus({
       })
     : "";
 
-  const answer = t(language, "explain_status.answer", {
+  // False-premise check: user asks "why is X critical?" but district may not be Critical.
+  const askedCritical = /\bcritical\b/.test(lower || "");
+  let premiseNote = "";
+  if (askedCritical && row.category_by_stage !== "Critical") {
+    const criticalTalukas = db
+      .prepare(
+        `SELECT u.name FROM unit_category uc
+         JOIN assessment_unit u ON u.id = uc.unit_id
+         JOIN assessment_unit p ON p.id = u.parent_id
+         WHERE p.unit_key = ? AND uc.year_label = ? AND uc.category = 'Critical'
+         ORDER BY u.name`,
+      )
+      .all(district, year);
+    const names = criticalTalukas.map((r) => r.name).join(", ");
+    premiseNote = `${row.name} district is ${row.category_by_stage} at ${fmtPct(
+      row.stage_pct_computed,
+    )} stage; ${
+      names
+        ? `these talukas are Critical: ${names}. `
+        : `no taluka in ${row.name} is Critical in ${year}. `
+    }`;
+  }
+
+  const baseAnswer = t(language, "explain_status.answer", {
     subjectNote,
     name: row.name,
     year,
@@ -606,6 +641,8 @@ export function handleExplainStatus({
     rainfall: rainfallShare.toFixed(1),
     counts: countText,
   });
+
+  const answer = `${premiseNote}${baseAnswer}`;
 
   return {
     answer,
@@ -632,6 +669,7 @@ export function handleExplainStatus({
         unit: "%",
         display: `${rainfallShare.toFixed(1)}%`,
       },
+      ...buildCategoryFacts(counts),
     ],
     sources: [
       {
@@ -673,7 +711,6 @@ export function handleImprovementArithmetic({
     };
   }
 
-  // If the subject is a taluka, look up its category and mention it.
   let unitName = null;
   let unitCategory = null;
   const unitKeyToUse =
@@ -702,7 +739,6 @@ export function handleImprovementArithmetic({
   else if (stage > 70) target = 70;
   else target = null;
 
-  // Taluka-level: no arithmetic possible. State the taluka category and district position.
   if (unitName) {
     const talukaLine = unitCategory
       ? t(language, "improvement_arithmetic.taluka_line", {
@@ -773,7 +809,6 @@ export function handleImprovementArithmetic({
     };
   }
 
-  // District-level arithmetic.
   if (target === null) {
     return {
       answer: t(language, "improvement_arithmetic.already_safe", {

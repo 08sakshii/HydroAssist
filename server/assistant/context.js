@@ -19,6 +19,7 @@ export function emptyContext() {
 export function validateContext(input, db) {
   if (!input || typeof input !== "object") return emptyContext();
   const c = emptyContext();
+
   if (typeof input.district === "string" && input.district.length < 100) {
     const row = db
       .prepare(
@@ -27,30 +28,37 @@ export function validateContext(input, db) {
       .get(input.district, input.district);
     if (row) c.district = row.unit_key;
   }
+
   if (typeof input.unit === "string" && input.unit.length < 200) {
     const row = db
       .prepare("SELECT unit_key FROM assessment_unit WHERE unit_key=?")
       .get(input.unit);
     if (row) c.unit = row.unit_key;
   }
-  if (typeof input.year === "string" && /^(GWRA-)?\d{4}$/.test(input.year)) {
+
+  if (typeof input.year === "string" && /^(GWRA-)?\d{4}$/i.test(input.year)) {
     const y = input.year.toUpperCase().startsWith("GWRA-")
       ? input.year.toUpperCase()
       : `GWRA-${input.year}`;
     c.year = y;
   }
-  if (typeof input.category === "string" && input.category.length < 30)
+
+  if (typeof input.category === "string" && input.category.length < 30) {
     c.category = input.category;
+  }
+
   if (Array.isArray(input.districts)) {
     c.districts = input.districts
       .slice(0, 3)
       .filter((d) => typeof d === "string");
   }
+
   if (Array.isArray(input.shownUnits)) {
     c.shownUnits = input.shownUnits
       .slice(0, CONFIG.SHOWN_UNITS_CAP)
       .filter((u) => typeof u === "string");
   }
+
   if (Array.isArray(input.turns)) {
     c.turns = input.turns.slice(-CONFIG.MAX_TURNS_KEPT).map((t) => ({
       question: String(t.question || "").slice(0, 500),
@@ -58,12 +66,16 @@ export function validateContext(input, db) {
       slots: t.slots || {},
     }));
   }
-  if (typeof input.turnCount === "number" && input.turnCount >= 0)
+
+  if (typeof input.turnCount === "number" && input.turnCount >= 0) {
     c.turnCount = input.turnCount;
+  }
+
   if (typeof input.lastTurnAt === "string") {
     const ts = Date.parse(input.lastTurnAt);
     if (!Number.isNaN(ts) && ts <= Date.now()) c.lastTurnAt = input.lastTurnAt;
   }
+
   if (
     typeof input.clarifyAttempts === "number" &&
     input.clarifyAttempts >= 0 &&
@@ -71,6 +83,13 @@ export function validateContext(input, db) {
   ) {
     c.clarifyAttempts = input.clarifyAttempts;
   }
+
+  // Preserve lastIntent so year-only follow-ups (e.g. "and in 2022")
+  // can repeat the previous intent.
+  if (typeof input.lastIntent === "string" && input.lastIntent.length < 50) {
+    c.lastIntent = input.lastIntent;
+  }
+
   return c;
 }
 

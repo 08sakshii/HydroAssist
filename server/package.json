@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node app/main.js",
-    "test": "node verify_api.js"
+    "test": "node verify_api.js",
+    "dev": "node --watch app/main.js"
   },
   "keywords": [],
   "author": "",

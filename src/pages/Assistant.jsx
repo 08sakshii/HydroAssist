@@ -36,6 +36,7 @@ const WARNING_TEXT = {
     "This year has not been checked against an official state total.",
   taluka_category_only: "Only the category is available at taluka level.",
   default_year_used: "No year was given; the latest verified year was used.",
+  newer_year_available: "A newer year is available in the data.",
   machine_translated: "Machine-translated, not yet reviewed.",
   chat_full: "This chat has reached its message limit. Start a new chat.",
 };
@@ -150,24 +151,33 @@ export default function Assistant() {
   };
 
   // --- Chat ---
-  const send = async (text, decision = undefined) => {
+  const send = async (
+    text,
+    {
+      decision = undefined,
+      selection = undefined,
+      originalQuestion = undefined,
+    } = {},
+  ) => {
     const q = (text ?? input).trim();
     if (!q) return;
     if (isListening) recognitionRef.current?.stop();
 
-    // Add user message
-    const userMsg = { role: "user", text: q };
+    // Add user message (for clarification selection, show the label)
+    const displayText = selection ? q : q;
+    const userMsg = { role: "user", text: displayText };
     setMessages((m) => [...m, userMsg]);
-    if (decision === undefined) setInput("");
+    if (!selection && decision === undefined) setInput("");
     setLoading(true);
 
     try {
       const data = await askAssistant({
-        question: q,
+        question: originalQuestion || q,
         language: i18n.language || "en",
         context,
         conversationId,
         contextDecision: decision,
+        selection,
       });
       setMessages((m) => [...m, { role: "assistant", data }]);
       if (data.context) setContext(data.context);
@@ -217,13 +227,15 @@ export default function Assistant() {
     window.speechSynthesis.speak(u);
   };
 
-  const handleClarification = (clarification, choice) => {
+  const handleClarification = (clarification, choice, originalQuestion) => {
     if (clarification.type === "confirm_context") {
       const decision = choice === "continue" ? "continue" : "reset";
-      send(clarification.pendingQuestion, decision);
+      send(originalQuestion || "continue", { decision });
     } else {
-      // Year or entity option: send it as a new question
-      send(choice);
+      // Structured choice: { label, value }
+      const label = typeof choice === "object" ? choice.label : String(choice);
+      const selection = typeof choice === "object" ? choice.value : undefined;
+      send(label, { selection, originalQuestion });
     }
   };
 
@@ -273,8 +285,18 @@ export default function Assistant() {
           </div>
         ) : (
           <div className="space-y-6 max-w-3xl mx-auto w-full">
-            {messages.map((m, i) =>
-              m.role === "user" ? (
+            {messages.map((m, i) => {
+              // Track the last user message before this assistant message as originalQuestion
+              let originalQuestion = "";
+              if (m.role === "assistant") {
+                for (let j = i - 1; j >= 0; j--) {
+                  if (messages[j].role === "user") {
+                    originalQuestion = messages[j].text;
+                    break;
+                  }
+                }
+              }
+              return m.role === "user" ? (
                 <div key={i} className="flex justify-end">
                   <div className="bg-teal text-white rounded-2xl rounded-tr-sm px-4 py-3 max-w-[80%] text-sm">
                     {m.text}
@@ -284,12 +306,15 @@ export default function Assistant() {
                 <AssistantMessage
                   key={i}
                   data={m.data}
+                  originalQuestion={originalQuestion}
                   onFollowUp={(q) => send(q)}
-                  onClarify={handleClarification}
+                  onClarify={(clar, choice) =>
+                    handleClarification(clar, choice, originalQuestion)
+                  }
                   onReadAloud={readAloud}
                 />
-              ),
-            )}
+              );
+            })}
             {loading && (
               <div className="flex justify-start">
                 <div className="bg-subtle rounded-2xl px-4 py-3 text-sm text-muted">
@@ -344,13 +369,26 @@ export default function Assistant() {
   );
 }
 
-function AssistantMessage({ data, onFollowUp, onClarify, onReadAloud }) {
+function AssistantMessage({
+  data,
+  originalQuestion,
+  onFollowUp,
+  onClarify,
+  onReadAloud,
+}) {
   if (!data) return null;
 
   return (
     <div className="flex justify-start">
       <div className="bg-subtle border border-border/50 rounded-2xl rounded-tl-sm px-5 py-4 max-w-[90%] text-sm">
         <p className="text-ink leading-relaxed">{data.answer}</p>
+
+        {/* Interpretation line */}
+        {data.interpretation && (
+          <p className="mt-1 text-xs text-muted italic">
+            {data.interpretation}
+          </p>
+        )}
 
         {/* Facts */}
         {data.facts && data.facts.length > 0 && (
@@ -390,18 +428,18 @@ function AssistantMessage({ data, onFollowUp, onClarify, onReadAloud }) {
                   Continue with that
                 </button>
                 <button
-                  onClick={() => onClarify(data.clarification, "new")}
+                  onClick={() => onClarify(data.clarification, "reset")}
                   className="btn-secondary text-xs">
                   New question
                 </button>
               </>
             ) : (
-              data.clarification.options?.map((opt) => (
+              data.clarification.options?.map((opt, idx) => (
                 <button
-                  key={opt}
+                  key={opt.label || idx}
                   onClick={() => onClarify(data.clarification, opt)}
                   className="btn-secondary text-xs">
-                  {opt}
+                  {opt.label}
                 </button>
               ))
             )}

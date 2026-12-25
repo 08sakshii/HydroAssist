@@ -29,7 +29,6 @@ export function hasReferenceWord(lower) {
   );
 }
 
-// Strip recognised entities, then measure content words.
 export function isElliptical(lower, ents) {
   let s = lower;
   for (const c of ents.categories)
@@ -39,7 +38,7 @@ export function isElliptical(lower, ents) {
   for (const a of ents.years.ambiguous) s = s.replace(a, "");
   for (const n of ents.names) s = s.replace(new RegExp(n.token, "gi"), "");
   s = s.replace(
-    /\b(gwra|year|in|for|and|what|about|the|of|status|taluka|talukas|district|districts|category|critical|over-exploited|semi-critical|safe|saline|stage|list|show|tell|me)\b/gi,
+    /\b(gwra|year|in|for|and|what|about|the|of|status|taluka|talukas|district|districts|category|critical|over-exploited|semi-critical|safe|saline|stage|list|show|tell|me|need|attention)\b/gi,
     "",
   );
   const words = s
@@ -55,11 +54,38 @@ export function isFollowUp(lower, ents) {
   return isElliptical(lower, ents).elliptical;
 }
 
-// The router. Returns { intent, slots, followUp }.
+// Is the question just a year (or "and/in/for + year")? No names, no categories.
+export function isYearOnly(ents) {
+  return (
+    ents.years.resolved.length > 0 &&
+    ents.names.length === 0 &&
+    ents.categories.length === 0
+  );
+}
+
+// Main router. `ctx` is the validated context (may be null/empty).
 export function routeIntent(lower, ents, ctx) {
   const followUp = isFollowUp(lower, ents);
 
-  // --- intent selection (rules order matters) ---
+  // 1. Year-only follow-up → repeat previous intent, don't depend on starter words.
+  if (
+    isYearOnly(ents) &&
+    ctx &&
+    ctx.lastIntent &&
+    ctx.lastIntent !== "unknown"
+  ) {
+    return { intent: ctx.lastIntent, followUp: true };
+  }
+
+  // 2. "need attention" / "which talukas in/of X" → list_units.
+  if (
+    /\b(need attention|needs attention|which talukas?|list talukas?|talukas? (?:in|of)|attention)\b/.test(
+      lower,
+    )
+  ) {
+    return { intent: "list_units", followUp: false };
+  }
+
   let intent = "unknown";
 
   if (/\bwhy\b/.test(lower)) intent = "explain_status";
@@ -89,7 +115,7 @@ export function routeIntent(lower, ents, ctx) {
     intent = ents.names.length > 0 ? "trend_district" : "trend_state";
   } else if (/\b(how many|count|total units|number of units)\b/.test(lower))
     intent = "unit_counts";
-  else if (/\b(timeline|category over years|history of)\b/.test(lower))
+  else if (/\b(timeline|category over years)\b/.test(lower))
     intent = "unit_timeline";
   else if (ents.names.length > 0 && ents.categories.length > 0)
     intent = "list_units";
@@ -110,7 +136,7 @@ export function routeIntent(lower, ents, ctx) {
   return { intent, followUp };
 }
 
-// Extract the raw slots from the entities. Returns a partial slots object.
+// Extract slots. Returns a partial slots object.
 export function extractSlots(lower, ents) {
   const slots = {};
 
@@ -147,8 +173,7 @@ export function extractSlots(lower, ents) {
   return slots;
 }
 
-// Validate a structured selection from a clarification button.
-// Returns a partial slots object, or null if the selection is invalid.
+// Apply a structured selection from a clarification button.
 export function applySelection(selection, db) {
   if (!selection || typeof selection !== "object") return null;
   const { kind, id, unitKey, year, intent, decision } = selection;
@@ -159,7 +184,7 @@ export function applySelection(selection, db) {
         "SELECT unit_key FROM assessment_unit WHERE unit_level='district' AND unit_key=?",
       )
       .get(id);
-    if (row) return { district: row.unit_key };
+    if (row) return { district: row.unit_key, subject: row.unit_key };
   }
   if (kind === "unit" && typeof unitKey === "string") {
     const row = db
@@ -167,7 +192,7 @@ export function applySelection(selection, db) {
         "SELECT unit_key FROM assessment_unit WHERE unit_level='taluka' AND unit_key=?",
       )
       .get(unitKey);
-    if (row) return { unit: row.unit_key };
+    if (row) return { unit: row.unit_key, subject: row.unit_key };
   }
   if (
     kind === "year" &&
