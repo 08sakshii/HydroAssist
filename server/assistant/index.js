@@ -209,51 +209,40 @@ export async function ask(input, deps) {
 
   // 6. Ambiguous name policy (district preference / level hint / same-level clarify)
   let pendingNote = null;
-  const ambiguousHits = names.filter(
-    (n) => n.ambiguous || n.rows.length > 1,
-  );
+  const ambiguousHits = names.filter((n) => n.ambiguous || n.rows.length > 1);
 
   if (ambiguousHits.length > 0 && !input.selection) {
     const allRows = ambiguousHits.flatMap((n) => n.rows);
     const districtRows = allRows.filter((r) => r.unit_level === "district");
     const talukaRows = allRows.filter((r) => r.unit_level === "taluka");
 
+    const replaceName = (token, rows, ambiguous) => {
+      const idx = names.findIndex((n) => n.token === token);
+      if (idx !== -1) {
+        names.splice(idx, 1, { token, rows, exact: true, ambiguous });
+      }
+    };
+
     if (talukasInX || wantsDistrictWord) {
       if (districtRows.length > 0) {
-        names.length = 0;
-        names.push({
-          token: ambiguousHits[0].token,
-          rows: districtRows,
-          exact: true,
-          ambiguous: districtRows.length > 1,
-        });
+        replaceName(
+          ambiguousHits[0].token,
+          districtRows,
+          districtRows.length > 1,
+        );
       }
     } else if (wantsTalukaWord) {
       if (talukaRows.length > 0) {
-        names.length = 0;
-        names.push({
-          token: ambiguousHits[0].token,
-          rows: talukaRows,
-          exact: true,
-          ambiguous: talukaRows.length > 1,
-        });
+        replaceName(ambiguousHits[0].token, talukaRows, talukaRows.length > 1);
       }
     } else if (districtRows.length > 0 && talukaRows.length > 0) {
-      names.length = 0;
-      names.push({
-        token: ambiguousHits[0].token,
-        rows: districtRows,
-        exact: true,
-        ambiguous: false,
-      });
+      replaceName(ambiguousHits[0].token, districtRows, false);
       const dRow = districtRows[0];
       pendingNote = `Showing ${dRow.name} district. There is also a taluka named ${dRow.name}; ask '${dRow.name} taluka' to see it.`;
     }
   }
 
-  const stillAmbiguous = names.filter(
-    (n) => n.ambiguous || n.rows.length > 1,
-  );
+  const stillAmbiguous = names.filter((n) => n.ambiguous || n.rows.length > 1);
   if (stillAmbiguous.length > 0 && !input.selection) {
     const all = stillAmbiguous.flatMap((n) => n.rows);
     const options = all.map((r) => {
@@ -334,9 +323,14 @@ export async function ask(input, deps) {
   if (followUp && selectionSlots?.contextDecision !== "reset") {
     if (!slots.district && ctx.district && !slots.unit)
       slots.district = ctx.district;
-    if (!slots.unit && ctx.unit && !slots.district)
-      slots.unit = ctx.unit;
+    if (!slots.unit && ctx.unit && !slots.district) slots.unit = ctx.unit;
     if (!slots.category && ctx.category) slots.category = ctx.category;
+    if (
+      !slots.districts &&
+      Array.isArray(ctx.districts) &&
+      ctx.districts.length >= 2
+    )
+      slots.districts = [...ctx.districts];
   }
 
   // 10. Year precedence: explicit > inherited (only year-only follow-up OR

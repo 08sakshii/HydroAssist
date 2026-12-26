@@ -150,9 +150,7 @@ export function resolveDistrictOrTaluka(lower, db) {
   rawHits.sort((a, b) => b.end - b.start - (a.end - a.start));
   const kept = [];
   for (const h of rawHits) {
-    const contained = kept.some(
-      (k) => (k) => h.start >= k.start && h.end <= k.end,
-    );
+    const contained = kept.some((k) => h.start >= k.start && h.end <= k.end);
     if (!contained) kept.push(h);
   }
 
