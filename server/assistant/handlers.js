@@ -606,26 +606,31 @@ export function handleExplainStatus({
       })
     : "";
 
-  // False-premise check: user asks "why is X critical?" but district may not be Critical.
-  const askedCritical = /\bcritical\b/.test(lower || "");
+  // False-premise check: user asks "why is X <category>?" but district may
+  // not be in that category. Handles Critical and Over-Exploited (item 3).
+  const premiseCategory = /\bover[- ]?exploited\b/.test(lower || "")
+    ? "Over-Exploited"
+    : /\bcritical\b/.test(lower || "")
+      ? "Critical"
+      : null;
   let premiseNote = "";
-  if (askedCritical && row.category_by_stage !== "Critical") {
-    const criticalTalukas = db
+  if (premiseCategory && row.category_by_stage !== premiseCategory) {
+    const matchingTalukas = db
       .prepare(
         `SELECT u.name FROM unit_category uc
          JOIN assessment_unit u ON u.id = uc.unit_id
          JOIN assessment_unit p ON p.id = u.parent_id
-         WHERE p.unit_key = ? AND uc.year_label = ? AND uc.category = 'Critical'
+         WHERE p.unit_key = ? AND uc.year_label = ? AND uc.category = ?
          ORDER BY u.name`,
       )
-      .all(district, year);
-    const names = criticalTalukas.map((r) => r.name).join(", ");
+      .all(district, year, premiseCategory);
+    const names = matchingTalukas.map((r) => r.name).join(", ");
     premiseNote = `${row.name} district is ${row.category_by_stage} at ${fmtPct(
       row.stage_pct_computed,
     )} stage; ${
       names
-        ? `these talukas are Critical: ${names}. `
-        : `no taluka in ${row.name} is Critical in ${year}. `
+        ? `these talukas are ${premiseCategory}: ${names}. `
+        : `no taluka in ${row.name} is ${premiseCategory} in ${year}. `
     }`;
   }
 
@@ -697,6 +702,24 @@ export function handleImprovementArithmetic({
   language,
   t,
 }) {
+  // If only a taluka is named, resolve its parent district so we can show
+  // the district's figures labelled as the DISTRICT's (item 2).
+  if (!districtKey) {
+    const uKey =
+      unitKey || (subject && subject !== districtKey ? subject : null);
+    if (uKey) {
+      const parent = db
+        .prepare(
+          `SELECT p.unit_key AS district_key
+             FROM assessment_unit u
+             JOIN assessment_unit p ON p.id = u.parent_id
+            WHERE u.unit_key = ? AND u.unit_level = 'taluka'`,
+        )
+        .get(uKey);
+      if (parent?.district_key) districtKey = parent.district_key;
+    }
+  }
+
   const row = getDistrictRow(db, districtKey, year);
   if (!row) {
     return {

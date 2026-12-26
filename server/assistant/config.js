@@ -52,7 +52,10 @@ export const SLOT_RULES = {
   general_options: { required: [], optional: [] },
   explain_term: { required: ["term"], optional: [] },
   explain_status: { required: ["subject"], optional: ["year"] },
-  improvement_arithmetic: { required: ["district"], optional: ["year"] },
+  improvement_arithmetic: {
+    required: [],
+    optional: ["district", "unit", "subject", "year"],
+  },
   unknown: { required: [], optional: [] },
   refuse: { required: [], optional: [] },
 };

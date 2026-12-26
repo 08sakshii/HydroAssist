@@ -331,6 +331,8 @@ export async function ask(input, deps) {
       ctx.districts.length >= 2
     )
       slots.districts = [...ctx.districts];
+    if (!slots.subject && ctx.district) slots.subject = ctx.district;
+    if (!slots.subject && ctx.unit) slots.subject = ctx.unit;
   }
 
   // 10. Year precedence: explicit > inherited (only year-only follow-up OR

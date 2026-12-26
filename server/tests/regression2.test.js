@@ -66,14 +66,17 @@ test("reg: fresh statewide after Pune/GWRA-2022 — over-exploited is statewide 
 
 test("reg: why so many → explain_status with cannot-show-causes sentence", async () => {
   const r1 = await askQ("Pune 2024");
-  const r2 = await askQ("why is Pune critical", { context: r1.context });
+  const r2 = await askQ("why so many", { context: r1.context });
   assert.equal(r2.intent, "explain_status");
   assert.match(r2.answer, /cannot show the causes/i);
 });
 
-test("reg: Shirur arithmetic — code gap (taluka path not implemented)", async () => {
-  const r = await askQ("what can be done as shirur got over-exploited of pune");
+test("reg: Shirur arithmetic — taluka category + parent district figures", async () => {
+  const r = await askQ("what can be done for Shirur taluka");
   assert.equal(r.intent, "improvement_arithmetic");
+  assert.match(r.answer, /Shirur/i);
+  assert.match(r.answer, /Critical/i);
+  assert.match(r.answer, /not available/i);
   assert.match(r.answer, /Pune/i);
 });
 
@@ -438,4 +441,85 @@ test("unit_counts: 2024 totals match DB", async () => {
       countUnits("GWRA-2024", "Over-Exploited") +
       countUnits("GWRA-2024", "Saline"),
   );
+});
+// ---- Context rule: failed turns leave context unchanged ----
+
+test("context rule: year-ambiguous clarify leaves context unchanged", async () => {
+  const r1 = await askQ("Pune 2024");
+  const before = JSON.stringify(r1.context);
+  const r2 = await askQ("Tell me about 2024-25", { context: r1.context });
+  assert.equal(r2.intent, "clarify");
+  assert.equal(JSON.stringify(r2.context), before);
+});
+
+test("context rule: name-ambiguous clarify leaves context unchanged", async () => {
+  const r1 = await askQ("Pune 2024");
+  const before = JSON.parse(JSON.stringify(r1.context));
+  const r2 = await askQ("Akola taluka", { context: r1.context });
+  assert.equal(r2.intent, "clarify");
+  const after = JSON.parse(JSON.stringify(r2.context));
+  // clarifyAttempts is the only field allowed to change (loop-guard counter).
+  delete before.clarifyAttempts;
+  delete after.clarifyAttempts;
+  assert.deepEqual(after, before);
+});
+// ---- Replay scenarios (item 6) ----
+
+test("replay a: Akola status → choose district → talukas in Akola (no clarify) → taluka option names parent", async () => {
+  const r1 = await askQ("Akola status");
+  assert.equal(r1.intent, "district_status");
+  assert.equal(r1.slots.district, "akola");
+
+  const r2 = await askQ("Which talukas in Akola need attention?", {
+    context: r1.context,
+  });
+  assert.equal(r2.intent, "list_units");
+  assert.equal(r2.slots.district, "akola");
+  assert.notEqual(r2.intent, "clarify");
+
+  // picking the taluka option → that taluka's answer names its parent district
+  const r3 = await askQ("Akola taluka");
+  if (r3.intent === "clarify") {
+    const opt = r3.clarification.options.find((o) =>
+      /Akola district/i.test(o.label),
+    );
+    const r4 = await askQ("Akola taluka", {
+      context: r3.context,
+      selection: opt.value,
+    });
+    assert.equal(r4.intent, "unit_lookup");
+    assert.match(r4.answer, /Akola/i);
+  } else {
+    assert.equal(r3.intent, "unit_lookup");
+  }
+});
+
+test("replay b: Pune 2024 → and in 2022 → why is Pune critical (GWRA-2024) → why so many → what can be done", async () => {
+  const r1 = await askQ("Pune 2024");
+  assert.equal(r1.intent, "district_status");
+  const r2 = await askQ("and in 2022", { context: r1.context });
+  assert.equal(r2.slots.year, "GWRA-2022");
+  const r3 = await askQ("why is Pune critical", { context: r2.context });
+  assert.equal(r3.intent, "explain_status");
+  assert.equal(r3.slots.year, "GWRA-2024");
+  assert.match(r3.answer, /Pune district is Safe/i);
+  const r4 = await askQ("why so many", { context: r3.context });
+  assert.equal(r4.intent, "explain_status");
+  assert.match(r4.answer, /cannot show the causes/i);
+  const r5 = await askQ("what can be done?", { context: r4.context });
+  assert.ok(["improvement_arithmetic", "explain_status"].includes(r5.intent));
+});
+
+test("replay b without ?: why so many works with punctuation removed", async () => {
+  const r1 = await askQ("Pune 2024");
+  const r2 = await askQ("why so many", { context: r1.context });
+  assert.equal(r2.intent, "explain_status");
+});
+
+test("replay c: unknown turn leaves context unchanged", async () => {
+  const r1 = await askQ("Pune 2024");
+  const before = JSON.stringify(r1.context);
+  const r2 = await askQ("xyzzy quux", { context: r1.context });
+  assert.equal(r2.intent, "unknown");
+  assert.equal(JSON.stringify(r2.context), before);
 });
