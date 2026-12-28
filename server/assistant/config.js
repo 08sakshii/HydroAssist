@@ -59,6 +59,54 @@ export const SLOT_RULES = {
   unknown: { required: [], optional: [] },
   refuse: { required: [], optional: [] },
 };
+// --- LLM layer config (all OFF by default; see server/.env.example) ---
+function envStr(name, fallback) {
+  const v = process.env[name];
+  return v === undefined || v === "" ? fallback : v;
+}
+function envNum(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && process.env[name] !== undefined && process.env[name] !== ""
+    ? n
+    : fallback;
+}
+function envBool(name, fallback) {
+  const v = process.env[name];
+  if (v === undefined || v === "") return fallback;
+  return ["1", "true", "on", "yes"].includes(String(v).toLowerCase());
+}
 
+export const LLM_CONFIG = {
+  enabled: envBool("ASSISTANT_LLM", false),
+  understanding: envBool("LLM_UNDERSTANDING", true),
+  phrasing: envBool("LLM_PHRASING", true),
+  providers: envStr("LLM_PROVIDERS", "gemini,groq")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+  gemini: {
+    apiKey: envStr("GEMINI_API_KEY", ""),
+    model: envStr("GEMINI_MODEL", ""),
+  },
+  groq: {
+    apiKey: envStr("GROQ_API_KEY", ""),
+    model: envStr("GROQ_MODEL", ""),
+  },
+  timeoutMs: envNum("LLM_TIMEOUT_MS", 8000),
+  dailyCap: envNum("LLM_DAILY_CAP", 200),
+  rpmCap: envNum("LLM_RPM_CAP", 10),
+  cacheTtlMs: envNum("LLM_CACHE_TTL_MS", 3600000),
+  cacheMaxEntries: 200,
+  allowModeOverride: envBool("ASSISTANT_ALLOW_MODE_OVERRIDE", false),
+  minConfidence: envNum("LLM_MIN_CONFIDENCE", 0.6),
+  maxWords: envNum("LLM_MAX_WORDS", 0),
+  // breaker: 3 consecutive failures -> skip provider for 5 minutes
+  breakerFailures: 3,
+  breakerCooldownMs: 5 * 60 * 1000,
+  // Gemini REST endpoint (key goes in x-goog-api-key header)
+  geminiBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+  // Groq OpenAI-compatible endpoint (Bearer key)
+  groqBaseUrl: "https://api.groq.com/openai/v1",
+};
 // Default N for rank_districts.
 export const DEFAULT_TOP_N = 5;

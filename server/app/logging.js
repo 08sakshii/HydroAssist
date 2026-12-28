@@ -8,6 +8,22 @@ const SCHEMA_PATH = join(__dirname, "..", "db", "app_schema.sql");
 
 let appDb = null;
 
+const LLM_COLUMNS = [
+  { name: "llm_provider", type: "TEXT" },
+  { name: "llm_outcome", type: "TEXT" },
+  { name: "llm_ms", type: "INTEGER" },
+];
+
+function migrateLlmColumns(db) {
+  const cols = db.prepare("PRAGMA table_info(query_log)").all();
+  const have = new Set(cols.map((c) => c.name));
+  for (const c of LLM_COLUMNS) {
+    if (!have.has(c.name)) {
+      db.exec(`ALTER TABLE query_log ADD COLUMN ${c.name} ${c.type}`);
+    }
+  }
+}
+
 export function openAppDb() {
   const path =
     process.env.APP_DB_PATH || join(__dirname, "..", "data", "app.db");
@@ -15,6 +31,7 @@ export function openAppDb() {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   appDb = new DatabaseSync(path);
   appDb.exec(readFileSync(SCHEMA_PATH, "utf-8"));
+  migrateLlmColumns(appDb);
   pruneOld();
   return appDb;
 }
@@ -42,8 +59,9 @@ export function logQuery(entry) {
       .prepare(
         `
       INSERT INTO query_log (created_at, conversation_id, turn_index, language,
-        question, intent, params, answered_by, refused, clarified, latency_ms)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        question, intent, params, answered_by, refused, clarified, latency_ms,
+        llm_provider, llm_outcome, llm_ms)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `,
       )
       .run(
@@ -58,6 +76,9 @@ export function logQuery(entry) {
         entry.refused ? 1 : 0,
         entry.clarified ? 1 : 0,
         entry.latencyMs ?? null,
+        entry.llmProvider ?? null,
+        entry.llmOutcome ?? null,
+        entry.llmMs ?? null,
       );
   } catch (e) {
     console.warn("[logging] insert failed:", e.message);

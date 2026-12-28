@@ -148,7 +148,12 @@ async function main() {
 
   const healthRes = await fetch(`${BASE}/api/assistant/health`);
   const healthJson = await healthRes.json();
-  check("assistant health returns llm off", healthJson.llm === "off");
+  check(
+    "assistant health returns llm object (off)",
+    healthJson.llm &&
+      healthJson.llm.enabled === false &&
+      Array.isArray(healthJson.llm.providers),
+  );
 
   const corsPost = await fetch(`${BASE}/api/assistant/ask`, {
     method: "POST",

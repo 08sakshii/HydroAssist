@@ -18,6 +18,7 @@ import { getDb } from "./db.js";
 import { logQuery } from "./logging.js";
 import { checkRate } from "./rateLimit.js";
 import { ask } from "../assistant/index.js";
+import { createLlm } from "../assistant/llm/index.js";
 
 const SERVER_STARTED_AT = new Date().toISOString();
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +40,9 @@ const templates = {
     readFileSync(join(ASSISTANT_DIR, "templates", "mr.json"), "utf-8"),
   ),
 };
+
+// One LLM client for the process (in-memory caps/cache/breaker).
+const llm = createLlm();
 
 const router = Router();
 
@@ -109,9 +113,9 @@ router.get("/unit-timeline/:unitKey", (req, res) => {
 
 router.get("/assistant/health", (req, res) => {
   res.json({
-    llm: "off",
+    llm: llm.callStats(),
     templates: { en: true, hi: false, mr: false },
-    notesEntries: 0,
+    notesEntries: Array.isArray(notes) ? notes.length : 0,
     startedAt: SERVER_STARTED_AT,
   });
 });
@@ -143,11 +147,12 @@ router.post("/assistant/ask", async (req, res, next) => {
         contextDecision: body.contextDecision,
         selection: body.selection,
       },
-      { db: getDb(), templates, glossary },
+      { db: getDb(), templates, glossary, llm },
     );
     const latencyMs = Date.now() - start;
 
     try {
+      const llmInfo = result.llm || null;
       logQuery({
         conversationId: body.conversationId,
         turnIndex: result.context?.turnCount ?? null,
@@ -159,6 +164,9 @@ router.post("/assistant/ask", async (req, res, next) => {
         refused: result.refused,
         clarified: !!result.clarification,
         latencyMs,
+        llmProvider: llmInfo?.provider ?? null,
+        llmOutcome: llmInfo?.outcome ?? null,
+        llmMs: llmInfo?.ms ?? null,
       });
     } catch (e) {
       console.warn("[routes] logging failed:", e.message);
