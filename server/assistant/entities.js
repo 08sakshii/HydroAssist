@@ -155,8 +155,8 @@ export function resolveDistrictOrTaluka(lower, db) {
   }
 
   // If any kept hits, resolve them.
+  const out = [];
   if (kept.length > 0) {
-    const out = [];
     for (const h of kept) {
       let rowsForHit;
       if (h.source === "unit" && h.exactRow) {
@@ -197,12 +197,17 @@ export function resolveDistrictOrTaluka(lower, db) {
         ambiguous: rowsForHit.length > 1 || h.source === "ambiguous",
       });
     }
-    if (out.length > 0) return out;
   }
 
   // Fallback: token-by-token exact + fuzzy (for typos, Devanagari not in aliases, etc.)
+  // Fallback: token-by-token exact + fuzzy (for typos, Devanagari not in aliases, etc.)
   const tokens = lower.split(/[^a-z0-9\u0900-\u097F]+/).filter(Boolean);
-  const matches = [];
+  // Seed `matches` with phrase-scan hits so token fallback appends to them.
+  const matches = out;
+  // Track which unit_keys are already present so we do not double-count.
+  const alreadyKeys = new Set(
+    out.flatMap((o) => o.rows.map((r) => r.unit_key)),
+  );
   for (const tok of tokens) {
     const key = normalizeAliasKey(tok);
     if (key.length < 3) continue;
@@ -230,7 +235,30 @@ export function resolveDistrictOrTaluka(lower, db) {
       rowsForTok = rowsForTok.filter((r) => r.unit_level === "district");
     else if (wantsTaluka && !wantsDistrict)
       rowsForTok = rowsForTok.filter((r) => r.unit_level === "taluka");
+    // Avoid duplicates already captured by the phrase scan.
+    rowsForTok = rowsForTok.filter((r) => !alreadyKeys.has(r.unit_key));
     if (rowsForTok.length === 0) continue;
+
+    // If the fuzzy candidate is ambiguous (multiple unit_keys at equal distance),
+    // prefer district-level rows unless the user explicitly asked for a taluka.
+    // This keeps "Nasik"/"Aurangabad" resolving to their district while leaving
+    // exact taluka matches (e.g. "shirur" via phrase scan) unaffected.
+    const distinctKeys = new Set(rowsForTok.map((r) => r.unit_key));
+    if (distinctKeys.size > 1) {
+      const districtRows = rowsForTok.filter(
+        (r) => r.unit_level === "district",
+      );
+      if (districtRows.length === 1 && !wantsTaluka) {
+        rowsForTok = districtRows;
+      } else if (wantsTaluka) {
+        const talukaRows = rowsForTok.filter((r) => r.unit_level === "taluka");
+        if (talukaRows.length > 0) rowsForTok = talukaRows;
+      } else {
+        continue; // genuinely ambiguous; let step 6 / step 11 handle it
+      }
+    }
+
+    rowsForTok.forEach((r) => alreadyKeys.add(r.unit_key));
     matches.push({
       token: tok,
       rows: rowsForTok,

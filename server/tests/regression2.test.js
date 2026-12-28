@@ -72,12 +72,28 @@ test("reg: why so many → explain_status with cannot-show-causes sentence", asy
 });
 
 test("reg: Shirur arithmetic — taluka category + parent district figures", async () => {
+  const r = await askQ("what can be done as shirur got over-exploited of pune");
+  assert.equal(r.intent, "improvement_arithmetic");
+  // Must name Shirur (the taluka), not answer only for Pune.
+  assert.match(r.answer, /Shirur/i);
+  // Shirur is Critical in GWRA-2024 (data fact, not the user's "over-exploited").
+  assert.match(r.answer, /Critical/i);
+  // Must state taluka-level numbers are not available.
+  assert.match(r.answer, /not available/i);
+  // Pune is shown as the DISTRICT's figures (Safe), not as advice for Shirur.
+  assert.match(r.answer, /Pune/i);
+  assert.match(r.answer, /Safe/i);
+  // Must NOT compute a reduction from Pune's extraction as advice.
+  assert.ok(!/\bham\b/i.test(r.answer), `unexpected ham figure: ${r.answer}`);
+  assert.ok(!/reduce by/i.test(r.answer), `unexpected reduce-by: ${r.answer}`);
+});
+test("reg: Shirur arithmetic via explicit taluka word", async () => {
   const r = await askQ("what can be done for Shirur taluka");
   assert.equal(r.intent, "improvement_arithmetic");
   assert.match(r.answer, /Shirur/i);
-  assert.match(r.answer, /Critical/i);
   assert.match(r.answer, /not available/i);
-  assert.match(r.answer, /Pune/i);
+  assert.ok(!/\bham\b/i.test(r.answer), `unexpected ham: ${r.answer}`);
+  assert.ok(!/reduce by/i.test(r.answer), `unexpected reduce-by: ${r.answer}`);
 });
 
 test("reg: devanagari Nashik resolves to Nashik district", async () => {

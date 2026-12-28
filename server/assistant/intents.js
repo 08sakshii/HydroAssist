@@ -153,14 +153,47 @@ export function extractSlots(lower, ents) {
     .filter((n) => n.rows.some((r) => r.unit_level === "taluka"))
     .map((n) => n.rows.find((r) => r.unit_level === "taluka"));
 
-  if (districts.length === 1) {
-    slots.district = districts[0].unit_key;
-    slots.subject = districts[0].unit_key;
+  // Same token matching both a district and a taluka (e.g. "Nasik" →
+  // Nashik district + Nashik taluka, or "Aurangabad") → user means the
+  // district. Different tokens (e.g. "shirur … of pune") → the taluka is
+  // the subject, the district is context.
+  const tokenLevels = {};
+  for (const n of ents.names) {
+    const lv = (tokenLevels[n.token] ||= { district: false, taluka: false });
+    if (n.rows.some((r) => r.unit_level === "district")) lv.district = true;
+    if (n.rows.some((r) => r.unit_level === "taluka")) lv.taluka = true;
   }
-  if (districts.length >= 2) slots.districts = districts.map((d) => d.unit_key);
-  if (talukas.length === 1) {
+  const sameTokenBoth = Object.values(tokenLevels).some(
+    (lv) => lv.district && lv.taluka,
+  );
+  const wantsTalukaWord = /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower);
+
+  if (talukas.length === 1 && districts.length === 1 && !sameTokenBoth) {
     slots.unit = talukas[0].unit_key;
-    if (!slots.subject) slots.subject = talukas[0].unit_key;
+    slots.subject = talukas[0].unit_key;
+  } else {
+    if (districts.length === 1) {
+      slots.district = districts[0].unit_key;
+      slots.subject = districts[0].unit_key;
+    }
+    if (districts.length >= 2)
+      slots.districts = districts.map((d) => d.unit_key);
+    if (talukas.length === 1) {
+      // Set slots.unit unless the taluka's token ALSO matched a district
+      // (same-name district+taluka, e.g. Nasik/Aurangabad) — in that case
+      // the district wins and we skip the unit.
+      const tToken = ents.names.find((n) =>
+        n.rows.some(
+          (r) =>
+            r.unit_level === "taluka" && r.unit_key === talukas[0].unit_key,
+        ),
+      )?.token;
+      const tLv = tToken ? tokenLevels[tToken] : null;
+      if (!tLv || !tLv.district || wantsTalukaWord) {
+        slots.unit = talukas[0].unit_key;
+        if (!slots.subject) slots.subject = talukas[0].unit_key;
+      }
+    }
   }
 
   const topNMatch = /\btop\s+(\d+)\b/.exec(lower);
