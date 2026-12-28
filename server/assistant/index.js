@@ -316,7 +316,19 @@ export async function ask(input, deps) {
 
   // 9. Slots
   const slots = extractSlots(lower, ents);
-  if (selectionSlots) Object.assign(slots, selectionSlots);
+  if (selectionSlots) {
+    Object.assign(slots, selectionSlots);
+
+    // A clicked option decides the level; free text must not override it.
+    if (selectionSlots.unit) {
+      delete slots.district;
+      delete slots.districts;
+      if (intent === "district_status") intent = "unit_lookup";
+    } else if (selectionSlots.district) {
+      delete slots.unit;
+      if (intent === "unit_lookup") intent = "district_status";
+    }
+  }
 
   // Inherit entity slots only for follow-ups (never for a fresh question).
   const yearOnly = isYearOnly(ents);

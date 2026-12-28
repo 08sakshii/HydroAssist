@@ -164,8 +164,11 @@ export default function Assistant() {
     if (isListening) recognitionRef.current?.stop();
 
     // Add user message (for clarification selection, show the label)
-    const displayText = selection ? q : q;
-    const userMsg = { role: "user", text: displayText };
+    const userMsg = {
+      role: "user",
+      text: q,
+      isChoice: !!selection || decision !== undefined,
+    };
     setMessages((m) => [...m, userMsg]);
     if (!selection && decision === undefined) setInput("");
     setLoading(true);
@@ -290,7 +293,7 @@ export default function Assistant() {
               let originalQuestion = "";
               if (m.role === "assistant") {
                 for (let j = i - 1; j >= 0; j--) {
-                  if (messages[j].role === "user") {
+                  if (messages[j].role === "user" && !messages[j].isChoice) {
                     originalQuestion = messages[j].text;
                     break;
                   }

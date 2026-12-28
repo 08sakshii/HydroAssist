@@ -141,6 +141,7 @@ router.post("/assistant/ask", async (req, res, next) => {
         context: body.context,
         uiYear: body.uiYear,
         contextDecision: body.contextDecision,
+        selection: body.selection,
       },
       { db: getDb(), templates, glossary },
     );
