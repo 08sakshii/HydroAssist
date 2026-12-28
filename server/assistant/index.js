@@ -131,8 +131,12 @@ export async function ask(input, deps) {
   const names = resolveDistrictOrTaluka(lower, db);
   const ents = { categories, years, names };
 
-  const wantsDistrictWord = /\bdistrict\b/.test(lower);
-  const wantsTalukaWord = /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower);
+  const wantsDistrictWord =
+    /\bdistrict\b/.test(lower) ||
+    /(जिल्हा|जिल्हे|जिल्ह्यात|जिले|जिला)/u.test(lower);
+  const wantsTalukaWord =
+    /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower) ||
+    /(तालुका|तालुके|तालुक्यात|तालुक्यां|तालुक्याच्या)/u.test(lower);
   const talukasInX = /\btalukas?\s+(?:in|of)\b/.test(lower);
 
   // 4. Idle-confirm (clarify — ctx unchanged).
@@ -235,13 +239,45 @@ export async function ask(input, deps) {
       if (talukaRows.length > 0) {
         replaceName(ambiguousHits[0].token, talukaRows, talukaRows.length > 1);
       }
-    } else if (districtRows.length > 0 && talukaRows.length > 0) {
+    } else if (
+      ambiguousHits.length === 1 &&
+      districtRows.length > 0 &&
+      talukaRows.length > 0
+    ) {
       replaceName(ambiguousHits[0].token, districtRows, false);
       const dRow = districtRows[0];
       pendingNote = `Showing ${dRow.name} district. There is also a taluka named ${dRow.name}; ask '${dRow.name} taluka' to see it.`;
     }
   }
 
+  // Before clarifying, prefer the district when a single token resolves to
+  // BOTH a district and a same-named taluka (e.g. "Nagpur" → Nagpur district
+  // + Nagpur taluka). That is NOT ambiguity — the district is the default.
+  // (This is the same rule extractSlots applies later for Nasik/Aurangabad.)
+  for (const n of names) {
+    const hasDist = n.rows.some((r) => r.unit_level === "district");
+    const hasTal = n.rows.some((r) => r.unit_level === "taluka");
+    if (hasDist && hasTal && n.rows.length > 1 && !wantsTalukaWord) {
+      const dRows = n.rows.filter((r) => r.unit_level === "district");
+      if (dRows.length === 1) {
+        n.rows = dRows;
+        n.ambiguous = false;
+      }
+    }
+  }
+  // Collapse a name entry that has BOTH a district row and a same-name taluka
+  // row (e.g. Nagpur, Wardha — 1 entry, 2 rows) to just the district row,
+  // unless the user asked for a taluka. This is the "district is default" rule.
+  if (!wantsTalukaWord) {
+    for (const n of names) {
+      const distRows = n.rows.filter((r) => r.unit_level === "district");
+      const talRows = n.rows.filter((r) => r.unit_level === "taluka");
+      if (distRows.length === 1 && talRows.length === 1) {
+        n.rows = distRows;
+        n.ambiguous = false;
+      }
+    }
+  }
   const stillAmbiguous = names.filter((n) => n.ambiguous || n.rows.length > 1);
   if (stillAmbiguous.length > 0 && !input.selection) {
     const all = stillAmbiguous.flatMap((n) => n.rows);

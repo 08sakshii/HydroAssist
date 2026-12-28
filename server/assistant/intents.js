@@ -20,12 +20,37 @@ export const INTENTS = [
   "refuse",
 ];
 
-const FOLLOWUP_STARTERS = /^(and|what about|how about|also|same|then|in|for)\b/;
+const FOLLOWUP_STARTERS =
+  /^(and|what about|how about|also|same|then|in|for)\b|^(आणि|आणि\s|अन|अणि|और|फिर)\b/u;
+
+// Devanagari trigger groups — combined with the English regexes below.
+// Written so the English branch still matches exactly as before.
+const HI_MR = {
+  listUnits:
+    /(कोणते\s*तालुके|कोणत्या\s*तालुक्यां|तालुक्यांची\s*यादी|तालुक्यांचे\s*नाव|कितने\s*तालुके|कौन\s*से\s*तालुके|कौनसे\s*तालुके|कितनी\s*तालुके|तालुके\s+किती|लक्ष\s*द्या|लक्ष\s*देणे|ध्यान\s*दें|ध्यान\s*द्या)/u,
+  improve:
+    /(काय\s*करावे|काय\s*करायचे|काय\s*करता\s*येईल|क्या\s*किया\s*जा\s*सकता|क्या\s*करें|क्या\s*करना\s*चाहिए|सुधारणा|सुधार|कसे\s*सुधारायचे|कैसे\s*सुधारें|कमी\s*कर|कमी\s*करावे|न्यूनीकरण)/u,
+  compare:
+    /(तुलना|तुलना\s*करा|तुलना\s*करें|तुलना\s*करून|तुलना\s*करके|तुळना|तुल्यता|फरक\s*सांगा|अंतर\s*बताइए)/u,
+  why: /((?<![\u0900-\u097F])का(?![\u0900-\u097F])\??|क्यों\??|कारण|कारण\s*काय|कारण\s*क्या|क्यूँ|का\s*असे|ऐसा\s*क्यों|का\s*होते)/u,
+  trend:
+    /(कल|प्रवृत्ती|कल\s*काय|वर्षानुवर्षे|वर्षांमध्ये|बदल|वर्षों\s*में|रुझान)/u,
+  counts:
+    /(किती\s+(तालुके|युनिट|जिल्हे|जिल्हे)|कितने\s+(तालुके|यूनिट|जिले)|कितनी\s+(तालुके|यूनिट|जिले)|(तालुके|युनिट|जिल्हे)\s+किती|(तालुके|यूनिट|जिले)\s+कितने|संख्या|एकूण|कुल|मोजणी|गणना)/u,
+  sources:
+    /(डेटा\s*स्रोत|माहिती\s*स्रोत|स्रोत|डेटा\s*कुठून|डेटा\s*कहाँ\s*से|स्रोत\s*क्या)/u,
+  help: /(मदत|सहाय्य|मदद|काय\s*करू\s*शकतोस|तुम्ही\s*काय\s*करू\s*शकता|आप\s*क्या\s*कर\s*सकते|सहायता)/u,
+  options: /(पर्याय|पर्याय\s*काय|विकल्प|पर्याय\s*सांगा|विकल्प\s*बताइए)/u,
+  trendOrExplain: /(ट्रेंड|प्रवाह|कल\s*काय)/u,
+};
 
 export function hasReferenceWord(lower) {
   return (
     /\b(those|these|them|it|that|same|there|so many)\b/.test(lower) ||
-    /\b(ye|yeh|wo|woh|wahi|wohi|same|inka|unka)\b/.test(lower)
+    /\b(ye|yeh|wo|woh|wahi|wohi|same|inka|unka)\b/.test(lower) ||
+    /(ते|त्या|त्याच|त्याचा|त्याचे|त्याची|या|हा|ही|हे|तो|ती|तू|वही|वही|वो|वो|उसी|उसका|उसकी|उसके)/u.test(
+      lower,
+    )
   );
 }
 
@@ -39,6 +64,11 @@ export function isElliptical(lower, ents) {
   for (const n of ents.names) s = s.replace(new RegExp(n.token, "gi"), "");
   s = s.replace(
     /\b(gwra|year|in|for|and|what|about|the|of|status|taluka|talukas|district|districts|category|critical|over-exploited|semi-critical|safe|saline|stage|list|show|tell|me|need|attention)\b/gi,
+    "",
+  );
+  // Strip Devanagari equivalents so elliptical detection works on Indic questions.
+  s = s.replace(
+    /(ग्वारा|वर्ष|मध्ये|साठी|आणि|काय|बद्दल|स्थिती|तालुका|तालुके|तालुक्यात|जिल्हा|जिल्हे|जिल्ह्यात|श्रेणी|क्रिटिकल|ओव्हर|सुरक्षित|स्टेज|यादी|दाखव|सांग|मला|लागेल|लक्ष|वर्षात|में|के\s*लिए|और|क्या|बारे|स्थिति|तालुक्यों|जिले|जिला|श्रेणी|गंभीर|सुरक्षित|स्टेज|सूची|दिखाएं|बताइए|मुझे|चाहिए|ध्यान)/gu,
     "",
   );
   const words = s
@@ -81,39 +111,56 @@ export function routeIntent(lower, ents, ctx) {
   if (
     /\b(need attention|needs attention|which talukas?|list talukas?|talukas? (?:in|of)|attention)\b/.test(
       lower,
-    )
+    ) ||
+    HI_MR.listUnits.test(lower)
   ) {
     return { intent: "list_units", followUp: false };
   }
 
   let intent = "unknown";
 
-  if (/\bwhy\b/.test(lower)) intent = "explain_status";
+  if (/\bwhy\b/.test(lower) || HI_MR.why.test(lower)) intent = "explain_status";
   else if (
-    /\bwhat can be done|how to improve|improve|reduce extraction\b/.test(lower)
+    /\bwhat can be done|how to improve|improve|reduce extraction\b/.test(
+      lower,
+    ) ||
+    HI_MR.improve.test(lower)
   )
     intent = "improvement_arithmetic";
-  else if (/\b(data source|data sources|sources|where.*data)\b/.test(lower))
+  else if (
+    /\b(data source|data sources|sources|where.*data)\b/.test(lower) ||
+    HI_MR.sources.test(lower)
+  )
     intent = "data_sources";
-  else if (/\b(general options|what.*options|alternatives)\b/.test(lower))
+  else if (
+    /\b(general options|what.*options|alternatives)\b/.test(lower) ||
+    HI_MR.options.test(lower)
+  )
     intent = "general_options";
   else if (
-    /\b(help|hello|hi|namaste|namaskar)\b/.test(lower) &&
-    lower.length < 30
+    (/\b(help|hello|hi|namaste|namaskar)\b/.test(lower) && lower.length < 30) ||
+    (HI_MR.help.test(lower) && lower.length < 40)
   )
     intent = "help";
-  else if (/\b(compare|vs\.?|versus)\b/.test(lower))
+  else if (
+    /\b(compare|vs\.?|versus)\b/.test(lower) ||
+    HI_MR.compare.test(lower)
+  )
     intent = "compare_districts";
   else if (
     /\b(highest stage|top districts|rank|ranking|worst districts)\b/.test(lower)
   )
     intent = "rank_districts";
   else if (
-    /\b(trend|over the years|history of|change over)\b/.test(lower) &&
-    !/\bwhy\b/.test(lower)
+    (/\b(trend|over the years|history of|change over)\b/.test(lower) ||
+      HI_MR.trend.test(lower)) &&
+    !(/\bwhy\b/.test(lower) || HI_MR.why.test(lower))
   ) {
     intent = ents.names.length > 0 ? "trend_district" : "trend_state";
-  } else if (/\b(how many|count|total units|number of units)\b/.test(lower))
+  } else if (
+    /\b(how many|count|total units|number of units)\b/.test(lower) ||
+    HI_MR.counts.test(lower)
+  )
     intent = "unit_counts";
   else if (/\b(timeline|category over years)\b/.test(lower))
     intent = "unit_timeline";
@@ -166,7 +213,9 @@ export function extractSlots(lower, ents) {
   const sameTokenBoth = Object.values(tokenLevels).some(
     (lv) => lv.district && lv.taluka,
   );
-  const wantsTalukaWord = /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower);
+  const wantsTalukaWord =
+    /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower) ||
+    /(तालुका|तालुके|तालुक्यात|तालुक्यां|तालुक्याच्या|तालुके\b)/u.test(lower);
 
   if (talukas.length === 1 && districts.length === 1 && !sameTokenBoth) {
     slots.unit = talukas[0].unit_key;
@@ -179,9 +228,6 @@ export function extractSlots(lower, ents) {
     if (districts.length >= 2)
       slots.districts = districts.map((d) => d.unit_key);
     if (talukas.length === 1) {
-      // Set slots.unit unless the taluka's token ALSO matched a district
-      // (same-name district+taluka, e.g. Nasik/Aurangabad) — in that case
-      // the district wins and we skip the unit.
       const tToken = ents.names.find((n) =>
         n.rows.some(
           (r) =>

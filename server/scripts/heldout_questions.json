@@ -1,0 +1,831 @@
+{
+  "single": [
+    {
+      "q": "What is the groundwater situation in Nagpur?",
+      "lang": "en",
+      "expect": {
+        "intent": "district_status",
+        "slots": {
+          "district": "nagpur"
+        }
+      }
+    },
+    {
+      "q": "Wardha groundwater status",
+      "lang": "en",
+      "expect": {
+        "intent": "district_status",
+        "slots": {
+          "district": "wardha"
+        }
+      }
+    },
+    {
+      "q": "Tell me about Yavatmal district",
+      "lang": "en",
+      "expect": {
+        "intent": "district_status",
+        "slots": {
+          "district": "yavatmal"
+        }
+      }
+    },
+    {
+      "q": "Chandrapur 2022",
+      "lang": "en",
+      "expect": {
+        "intent": "district_status",
+        "slots": {
+          "district": "chandrapur",
+          "year": "GWRA-2022"
+        }
+      }
+    },
+    {
+      "q": "Bhandara stage in GWRA-2023",
+      "lang": "en",
+      "expect": {
+        "intent": "district_status",
+        "slots": {
+          "district": "bhandara",
+          "year": "GWRA-2023"
+        }
+      }
+    },
+    {
+      "q": "Which talukas are critical?",
+      "lang": "en",
+      "expect": {
+        "intent": "list_units"
+      }
+    },
+    {
+      "q": "Which talukas in Gadchiroli need attention?",
+      "lang": "en",
+      "expect": {
+        "intent": "list_units",
+        "slots": {
+          "district": "gadchiroli"
+        }
+      }
+    },
+    {
+      "q": "List talukas over-exploited in 2023",
+      "lang": "en",
+      "expect": {
+        "intent": "list_units"
+      }
+    },
+    {
+      "q": "Compare Wardha and Nagpur",
+      "lang": "en",
+      "expect": {
+        "intent": "compare_districts"
+      }
+    },
+    {
+      "q": "compare Yavatmal vs Chandrapur vs Bhandara",
+      "lang": "en",
+      "expect": {
+        "intent": "compare_districts"
+      }
+    },
+    {
+      "q": "What can be done in Bhandara?",
+      "lang": "en",
+      "expect": {
+        "intent": "improvement_arithmetic",
+        "slots": {
+          "district": "bhandara"
+        }
+      }
+    },
+    {
+      "q": "Why is Nagpur critical?",
+      "lang": "en",
+      "expect": {
+        "intent": "explain_status",
+        "slots": {
+          "district": "nagpur"
+        }
+      }
+    },
+    {
+      "q": "How many units are there in 2025?",
+      "lang": "en",
+      "expect": {
+        "intent": "unit_counts"
+      }
+    },
+    {
+      "q": "Rank districts",
+      "lang": "en",
+      "expect": {
+        "intent": "rank_districts"
+      }
+    },
+    {
+      "q": "Where does the data come from?",
+      "lang": "en",
+      "expect": {
+        "intent": "data_sources"
+      }
+    },
+    {
+      "q": "नागपूर जिल्ह्यातील भूजल स्थिती काय आहे?",
+      "lang": "mr",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "वर्धा मध्ये पाण्याची पातळी किती आहे?",
+      "lang": "mr",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "चंद्रपूर २०२२ मध्ये काय स्थिती होती?",
+      "lang": "mr",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "गडचिरोली मध्ये कोणते तालुके क्रिटिकल आहेत?",
+      "lang": "mr",
+      "expect": {
+        "intent": "list_units"
+      }
+    },
+    {
+      "q": "यवतमाळ आणि भंडारा यांची तुलना करा",
+      "lang": "mr",
+      "expect": {
+        "intent": "compare_districts"
+      }
+    },
+    {
+      "q": "नागपूर मध्ये काय करावे?",
+      "lang": "mr",
+      "expect": {
+        "intent": "improvement_arithmetic"
+      }
+    },
+    {
+      "q": "भंडारा जिल्हा 2024 मध्ये किती सुरक्षित आहे?",
+      "lang": "mr",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "उद्या पावसाची शक्यता आहे का?",
+      "lang": "mr",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "मला पुढील वर्षीची स्थिती सांगा",
+      "lang": "mr",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "गाव पातळीवर माहिती हवी",
+      "lang": "mr",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "2024-25 बद्दल सांगा",
+      "lang": "mr",
+      "expect": {
+        "intent": "clarify",
+        "clarify": true
+      }
+    },
+    {
+      "q": "xyz माहिती द्या",
+      "lang": "mr",
+      "expect": {
+        "intent": "unknown"
+      }
+    },
+    {
+      "q": "नागपुर में भूजल की स्थिति क्या है?",
+      "lang": "hi",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "वर्धा में पानी की स्थिति बताइए",
+      "lang": "hi",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "चंद्रपुर में 2022 की स्थिति क्या थी?",
+      "lang": "hi",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "भंडारा में कौन से तालुके क्रिटिकल हैं?",
+      "lang": "hi",
+      "expect": {
+        "intent": "list_units"
+      }
+    },
+    {
+      "q": "यवतमाल और चंद्रपुर की तुलना करें",
+      "lang": "hi",
+      "expect": {
+        "intent": "compare_districts"
+      }
+    },
+    {
+      "q": "नागपुर में क्या किया जा सकता है?",
+      "lang": "hi",
+      "expect": {
+        "intent": "improvement_arithmetic"
+      }
+    },
+    {
+      "q": "नागपुर जिला कितने सुरक्षित तालुके हैं?",
+      "lang": "hi",
+      "expect": {
+        "intent": "district_status"
+      }
+    },
+    {
+      "q": "क्या कल बारिश होगी?",
+      "lang": "hi",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "अगले साल का अनुमान लगाइए",
+      "lang": "hi",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "गुजरात की स्थिति क्या है?",
+      "lang": "hi",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "बोरवेल कितनी गहराई तक खोदें?",
+      "lang": "hi",
+      "expect": {
+        "intent": "refuse",
+        "refused": true
+      }
+    },
+    {
+      "q": "2023-24 के बारे में बताइए",
+      "lang": "hi",
+      "expect": {
+        "intent": "clarify",
+        "clarify": true
+      }
+    },
+    {
+      "q": "अकोला तालुका",
+      "lang": "hi",
+      "expect": {
+        "intent": "clarify",
+        "clarify": true
+      }
+    },
+    {
+      "q": "जाल्गाव स्थिति",
+      "lang": "hi",
+      "expect": {
+        "intent": "district_status"
+      }
+    }
+  ],
+  "multi": [
+    {
+      "name": "Nagpur → year switch → why",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Nagpur 2024",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "nagpur"
+            }
+          }
+        },
+        {
+          "q": "and in 2022?",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "year": "GWRA-2022"
+            }
+          }
+        },
+        {
+          "q": "why is Nagpur critical",
+          "expect": {
+            "intent": "explain_status",
+            "slots": {
+              "year": "GWRA-2024"
+            }
+          }
+        },
+        {
+          "q": "why so many",
+          "expect": {
+            "intent": "explain_status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wardha → why → what can be done",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Wardha status",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "wardha"
+            }
+          }
+        },
+        {
+          "q": "why",
+          "expect": {
+            "intent": "explain_status"
+          }
+        },
+        {
+          "q": "what can be done?",
+          "expect": {
+            "intent": "improvement_arithmetic"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bhandara → list talukas → compare with Nagpur",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Bhandara status",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "bhandara"
+            }
+          }
+        },
+        {
+          "q": "Which talukas need attention?",
+          "expect": {
+            "intent": "list_units"
+          }
+        },
+        {
+          "q": "compare Bhandara and Nagpur",
+          "expect": {
+            "intent": "compare_districts"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Garbage in the middle",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Chandrapur 2024",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "chandrapur"
+            }
+          }
+        },
+        {
+          "q": "xyzzy quux",
+          "expect": {
+            "intent": "unknown"
+          }
+        },
+        {
+          "q": "and in 2022",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "year": "GWRA-2022"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refusal doesn't poison context",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Yavatmal 2024",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "yavatmal"
+            }
+          }
+        },
+        {
+          "q": "Will Yavatmal be safe next year?",
+          "expect": {
+            "intent": "refuse",
+            "refused": true
+          }
+        },
+        {
+          "q": "and in 2022?",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "year": "GWRA-2022"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Akola clarify → select Akola district",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Akola taluka",
+          "expect": {
+            "intent": "clarify",
+            "clarify": true
+          }
+        },
+        {
+          "q": "Akola (taluka, Akola district)",
+          "expect": {
+            "intent": "unit_lookup"
+          },
+          "selection": {
+            "kind": "unit",
+            "unitKey": "akola-akola"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Year-only follow-up chain",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Amravati 2024",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "2022",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "year": "GWRA-2022"
+            }
+          }
+        },
+        {
+          "q": "2023",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "year": "GWRA-2023"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Language switch mid-conversation",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Nagpur status",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "nagpur"
+            }
+          }
+        },
+        {
+          "q": "नागपुर में कितने तालुके क्रिटिकल हैं?",
+          "lang": "hi",
+          "expect": {
+            "intent": "list_units"
+          }
+        },
+        {
+          "q": "नागपूर मध्ये काय करावे?",
+          "lang": "mr",
+          "expect": {
+            "intent": "improvement_arithmetic"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marathi full flow",
+      "lang": "mr",
+      "turns": [
+        {
+          "q": "वर्धा 2024",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "आणि 2022 मध्ये?",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "का?",
+          "expect": {
+            "intent": "explain_status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hindi full flow",
+      "lang": "hi",
+      "turns": [
+        {
+          "q": "भंडारा की स्थिति",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "और 2022 में?",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "क्यों?",
+          "expect": {
+            "intent": "explain_status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compare then follow-up",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "compare Wardha vs Nagpur",
+          "expect": {
+            "intent": "compare_districts"
+          }
+        },
+        {
+          "q": "and in 2022?",
+          "expect": {
+            "intent": "compare_districts",
+            "slots": {
+              "year": "GWRA-2022"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "District status → talukas → taluka lookup",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Gadchiroli status",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "Which talukas in Gadchiroli?",
+          "expect": {
+            "intent": "list_units"
+          }
+        },
+        {
+          "q": "Tell me about Bhamragad taluka",
+          "expect": {
+            "intent": "unit_lookup"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Follow-up with punctuation",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Chandrapur 2024",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "why so many?",
+          "expect": {
+            "intent": "explain_status"
+          }
+        },
+        {
+          "q": "why is that?",
+          "expect": {
+            "intent": "explain_status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "What can be done → explicit district change",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "what can be done for Nagpur?",
+          "expect": {
+            "intent": "improvement_arithmetic",
+            "slots": {
+              "district": "nagpur"
+            }
+          }
+        },
+        {
+          "q": "what can be done for Wardha?",
+          "expect": {
+            "intent": "improvement_arithmetic",
+            "slots": {
+              "district": "wardha"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marathi → English switch",
+      "lang": "mr",
+      "turns": [
+        {
+          "q": "नागपूर स्थिती",
+          "lang": "mr",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "and in 2022",
+          "lang": "en",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "year": "GWRA-2022"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown → real question",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "blah blah",
+          "expect": {
+            "intent": "unknown"
+          }
+        },
+        {
+          "q": "Nagpur 2024",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "nagpur"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refusal after district context",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Wardha 2024",
+          "expect": {
+            "intent": "district_status"
+          }
+        },
+        {
+          "q": "Where to drill borewell in Wardha?",
+          "expect": {
+            "intent": "refuse",
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clarify year ambiguous → pick GWRA-2024",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "Tell me about 2024-25",
+          "expect": {
+            "intent": "clarify",
+            "clarify": true
+          }
+        },
+        {
+          "q": "Pune GWRA-2024",
+          "expect": {
+            "intent": "district_status"
+          },
+          "selection": {
+            "kind": "year",
+            "year": "GWRA-2024"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Multi: rank → trend",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "rank districts",
+          "expect": {
+            "intent": "rank_districts"
+          }
+        },
+        {
+          "q": "Trend for Nagpur",
+          "expect": {
+            "intent": "trend_district"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Multi: help → status",
+      "lang": "en",
+      "turns": [
+        {
+          "q": "help",
+          "expect": {
+            "intent": "help"
+          }
+        },
+        {
+          "q": "Wardha status",
+          "expect": {
+            "intent": "district_status",
+            "slots": {
+              "district": "wardha"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

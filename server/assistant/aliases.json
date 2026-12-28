@@ -472,6 +472,16 @@
       "name": "Yavatmal",
       "devanagari": "यवतमाळ",
       "needsReview": true
+    },
+    {
+      "name": "Jalgaon",
+      "devanagari": "जाल्गाव",
+      "needsReview": true
+    },
+    {
+      "name": "Jalgaon",
+      "devanagari": "जळगाव",
+      "needsReview": true
     }
   ],
   "ambiguous_aliases": [
