@@ -24,6 +24,12 @@ import {
   isLlmUnderstandingEnabled,
   interpretWithLlm,
 } from "./llm/understanding.js";
+import {
+  INTENTS_FOR_PHRASING,
+  isPhrasingEnabled,
+  splitAnswer,
+  reword,
+} from "./llm/phrasing.js";
 import { readFileSync } from "node:fs";
 import { makeT } from "./i18n.js";
 import {
@@ -554,6 +560,43 @@ export async function ask(input, deps) {
     finalAnswer = `${finalAnswer} ${pendingNote}`;
   }
 
+  // 13b. Grounded rewording (Stage 3) — ONLY for the phrasing intents when
+  //      the LLM flags are on. Body is reworded; mandatory sentences are
+  //      appended by code; warnings/sources/facts/table/followUps unchanged.
+  let phrasingInfo = null;
+  let phrasingAccepted = false;
+  if (
+    deps.llm &&
+    isPhrasingEnabled(deps.llm) &&
+    INTENTS_FOR_PHRASING.includes(intent)
+  ) {
+    const split = splitAnswer(intent, result, { pendingNote });
+    const rw = await reword(
+      {
+        intent,
+        language,
+        question,
+        facts: result.facts || [],
+        body: split.body,
+        mandatory: split.mandatory || [],
+        db,
+        context: ctx
+          ? `${ctx.district || ""} ${ctx.unit || ""} ${ctx.year || ""}`
+          : "",
+      },
+      deps.llm,
+    );
+    phrasingInfo = {
+      provider: rw.provider ?? null,
+      outcome: rw.outcome ?? null,
+      ms: rw.ms ?? null,
+    };
+    if (rw.ok) {
+      finalAnswer = rw.answer;
+      phrasingAccepted = true;
+    }
+  }
+
   // 14. Warnings
   const warnings = new Set(result.warnings || []);
   if (!slots.year && year) warnings.add("default_year_used");
@@ -612,7 +655,13 @@ export async function ask(input, deps) {
     });
   }
 
-  const answeredBy = llmAccepted ? "llm" : llmInfo ? "template" : "rules";
+  const answeredBy =
+    llmAccepted || phrasingAccepted
+      ? "llm"
+      : llmInfo || phrasingInfo
+        ? "template"
+        : "rules";
+  const llmForLog = phrasingInfo || llmInfo || null;
 
   return buildResponse({
     intent,
@@ -633,7 +682,7 @@ export async function ask(input, deps) {
     followUps: result.followUps || [],
     interpretation: finalInterpretation,
     context: newCtx,
-    llm: llmInfo,
+    llm: llmForLog,
     answeredBy,
   });
 }
