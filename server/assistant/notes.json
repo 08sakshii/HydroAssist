@@ -1,1 +1,83 @@
-[]
+[
+  {
+    "id": "recharge_master_plan_overview",
+    "topic": "Artificial recharge: national master plan",
+    "text": "CGWB prepared a Master Plan for Artificial Recharge to Groundwater (2020) in consultation with the States and Union Territories. It is a macro-level plan that indicates structures suited to different terrain conditions, with estimated costs. It was circulated to the States and UTs for implementation. It is a national planning document, not a site-specific plan.",
+    "source_title": "PIB release PRID 1898076 (Ministry of Jal Shakti, PIB Mumbai) - replace with exact page title",
+    "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1898076",
+    "source_date": "2023-02-10",
+    "reviewed": false
+  },
+  {
+    "id": "recharge_master_plan_scale",
+    "topic": "Artificial recharge: scale of the national plan",
+    "text": "Nationally, the Master Plan envisages about 1.42 crore rainwater-harvesting and artificial-recharge structures to harness about 185 billion cubic metres (BCM) of monsoon rainfall. No time limit has been fixed for implementation. These figures are for the whole country.",
+    "source_title": "Lok Sabha Unstarred Question No. 3847 (Water Conservation), Ministry of Jal Shakti",
+    "source_url": "https://eparlib.nic.in/bitstream/123456789/1929669/1/AU3847.pdf",
+    "source_date": "2023-03-23",
+    "reviewed": false
+  },
+  {
+    "id": "recharge_demonstration_projects",
+    "topic": "Artificial recharge: structure types used by CGWB",
+    "text": "CGWB has carried out demonstration artificial-recharge projects, for example in Aspirational Districts during 2018-2020. They used site-specific structures such as check dams, recharge shafts and recharge wells to harvest runoff water and add to groundwater recharge.",
+    "source_title": "PIB release PRID 1898076 (Ministry of Jal Shakti, PIB Mumbai) - replace with exact page title",
+    "source_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1898076",
+    "source_date": "2023-02-10",
+    "reviewed": false
+  },
+  {
+    "id": "rooftop_rainwater_harvesting",
+    "topic": "Rooftop rainwater harvesting in urban areas",
+    "text": "The Master Plan also envisages about 1.06 crore roof-top rainwater-harvesting structures in urban areas of the country, based on roof area and rainfall in each region.",
+    "source_title": "PIB release PRID 1742815 (Ministry of Jal Shakti) - replace with exact page title",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1742815",
+    "source_date": "2021-08-05",
+    "reviewed": false
+  },
+  {
+    "id": "extraction_regulation_guidelines",
+    "topic": "Regulation of groundwater extraction",
+    "text": "The Ministry of Jal Shakti issued guidelines for the control and regulation of groundwater extraction with pan-India applicability. They were notified on 24 September 2020.",
+    "source_title": "PIB release PRID 1742815 (Ministry of Jal Shakti) - replace with exact page title",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1742815",
+    "source_date": "2021-08-05",
+    "reviewed": false
+  },
+  {
+    "id": "jal_shakti_abhiyan",
+    "topic": "Jal Shakti Abhiyan",
+    "text": "The Government of India launched Jal Shakti Abhiyan in 2019 as a time-bound, mission-mode campaign to improve water availability, including groundwater conditions, in water-stressed blocks of 256 districts.",
+    "source_title": "PIB release PRID 1742815 (Ministry of Jal Shakti) - replace with exact page title",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1742815",
+    "source_date": "2021-08-05",
+    "reviewed": false
+  },
+  {
+    "id": "atal_bhujal_pilot",
+    "topic": "Atal Bhujal Yojana (community-led demand-side management)",
+    "text": "Atal Bhujal Yojana was a community-led groundwater management pilot with a fixed duration and outlay, implemented in water-stressed areas of seven states including Maharashtra. It focused on demand-side management. In Maharashtra, 11,622 supply-side structures were created or renovated under it, 589 of them in Jalgaon district. Because it was a pilot with a fixed duration, do not assume it is open for enrolment now.",
+    "source_title": "PIB: Implementation and Impact of Atal Bhujal Yojana (Ministry of Jal Shakti)",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2291800",
+    "source_date": "2026-07-30",
+    "reviewed": false
+  },
+  {
+    "id": "atal_bhujal_efficient_use",
+    "topic": "Efficient water-use practices under Atal Bhujal Yojana",
+    "text": "Across the seven participating states, around 9.7 lakh hectares were brought under efficient water-use practices such as drip or sprinkler irrigation, mulching and crop diversification, according to the Ministry. This is a programme figure, not a prediction for any particular district or taluka.",
+    "source_title": "PIB: Implementation and Impact of Atal Bhujal Yojana (Ministry of Jal Shakti)",
+    "source_url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2291800",
+    "source_date": "2026-07-30",
+    "reviewed": false
+  },
+  {
+    "id": "water_budgeting_user_associations",
+    "topic": "Water budgeting and Water User Associations",
+    "text": "The Atal Bhujal Yojana scheme envisaged forming or strengthening Water User Associations, monitoring and sharing groundwater data, water budgeting, and preparing and implementing Gram Panchayat water security plans.",
+    "source_title": "PIB Backgrounder: Atal Bhujal Yojana (Atal Jal)",
+    "source_url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2022/mar/doc202233033201.pdf",
+    "source_date": "2022-03-30",
+    "reviewed": false
+  }
+]

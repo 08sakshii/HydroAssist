@@ -1306,7 +1306,25 @@ export function handleHelp({ language, t }) {
 
 // ---------- general_options ----------
 export function handleGeneralOptions({ language, notes, t }) {
-  const arr = notes || [];
+  const arr = (notes || []).filter((n) => {
+    if (!n || typeof n !== "object" || n.reviewed !== true) return false;
+    const req = [
+      "id",
+      "topic",
+      "text",
+      "source_title",
+      "source_url",
+      "source_date",
+    ];
+    for (const k of req) {
+      if (typeof n[k] !== "string" || n[k].trim() === "") return false;
+    }
+    if (/(replace with exact page title|TO_VERIFY)/i.test(n.source_title))
+      return false;
+    if (/(replace with exact page title|TO_VERIFY)/i.test(n.source_date))
+      return false;
+    return true;
+  });
   if (arr.length === 0) {
     return {
       answer: t(language, "general_options.none"),

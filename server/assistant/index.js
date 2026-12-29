@@ -30,6 +30,7 @@ import {
   splitAnswer,
   reword,
 } from "./llm/phrasing.js";
+import { filterReviewedNotes } from "./knowledge/notes.js";
 import { readFileSync } from "node:fs";
 import { makeT } from "./i18n.js";
 import {
@@ -46,6 +47,7 @@ import {
 const NOTES = JSON.parse(
   readFileSync(new URL("./notes.json", import.meta.url), "utf-8"),
 );
+const { usable: NOTES_USABLE } = filterReviewedNotes(NOTES);
 
 export const HANDLERS = {
   district_status: (ctx) =>
@@ -260,9 +262,6 @@ export async function ask(input, deps) {
     }
   }
 
-  // Before clarifying, prefer the district when a single token resolves to
-  // BOTH a district and a same-named taluka (e.g. "Nagpur" → Nagpur district
-  // + Nagpur taluka). That is NOT ambiguity — the district is the default.
   for (const n of names) {
     const hasDist = n.rows.some((r) => r.unit_level === "district");
     const hasTal = n.rows.some((r) => r.unit_level === "taluka");
@@ -274,9 +273,6 @@ export async function ask(input, deps) {
       }
     }
   }
-  // Collapse a name entry that has BOTH a district row and a same-name taluka
-  // row (e.g. Nagpur, Wardha — 1 entry, 2 rows) to just the district row,
-  // unless the user asked for a taluka. This is the "district is default" rule.
   if (!wantsTalukaWord) {
     for (const n of names) {
       const distRows = n.rows.filter((r) => r.unit_level === "district");
@@ -359,9 +355,7 @@ export async function ask(input, deps) {
   let intent = routed.intent;
   let followUp = routed.followUp;
 
-  // 8b. LLM understanding fallback — ONLY when rules returned unknown,
-  //     no structured selection, no modeOverride=rules, and the LLM flags are on.
-  //     Never runs before the step-1 refusal check (that returns earlier).
+  // 8b. LLM understanding fallback
   let llmInfo = null;
   let llmSlots = null;
   let llmInterpretation = null;
@@ -412,7 +406,6 @@ export async function ask(input, deps) {
   // 9. Slots
   const slots = extractSlots(lower, ents);
   if (llmAccepted && llmSlots) {
-    // Deterministic extractor wins; LLM fills only what the rules missed.
     for (const [k, v] of Object.entries(llmSlots)) {
       if (v !== undefined && v !== null && slots[k] === undefined) {
         slots[k] = v;
@@ -422,7 +415,6 @@ export async function ask(input, deps) {
   if (selectionSlots) {
     Object.assign(slots, selectionSlots);
 
-    // A clicked option decides the level; free text must not override it.
     if (selectionSlots.unit) {
       delete slots.district;
       delete slots.districts;
@@ -433,7 +425,7 @@ export async function ask(input, deps) {
     }
   }
 
-  // Inherit entity slots only for follow-ups (never for a fresh question).
+  // Inherit entity slots only for follow-ups.
   const yearOnly = isYearOnly(ents);
   if (followUp && selectionSlots?.contextDecision !== "reset") {
     if (!slots.district && ctx.district && !slots.unit)
@@ -450,8 +442,7 @@ export async function ask(input, deps) {
     if (!slots.subject && ctx.unit) slots.subject = ctx.unit;
   }
 
-  // 10. Year precedence: explicit > inherited (only year-only follow-up OR
-  //     same intent as previous) > uiYear > default policy.
+  // 10. Year precedence
   let year = slots.year || null;
   let yearSource = year ? "explicit" : null;
   const sameIntentAsBefore = !!(ctx.lastIntent && intent === ctx.lastIntent);
@@ -471,7 +462,7 @@ export async function ask(input, deps) {
     yearSource = "default";
   }
 
-  // 11. Required slots check (clarify — ctx unchanged).
+  // 11. Required slots check
   const { missing } = validateSlots(intent, { ...slots, year });
   if (missing.length > 0) {
     const text = t(language, "clarify.need_more", {
@@ -552,7 +543,7 @@ export async function ask(input, deps) {
     ctx,
     lower,
     question,
-    notes: NOTES,
+    notes: NOTES_USABLE,
   };
   const result = await (HANDLERS[intent] || HANDLERS.unknown)(handlerCtx);
 
@@ -561,8 +552,7 @@ export async function ask(input, deps) {
     finalAnswer = `${finalAnswer} ${pendingNote}`;
   }
 
-  // 13b. Grounded rewording (Stage 3) — ONLY for the phrasing intents when
-  //      the LLM flags are on (and not overridden to rules).
+  // 13b. Grounded rewording (Stage 3)
   let phrasingInfo = null;
   let phrasingAccepted = false;
   if (
@@ -617,8 +607,7 @@ export async function ask(input, deps) {
   }
   if (language !== "en") warnings.add("machine_translated");
 
-  // 15. Update context ONLY on a real answer (not unknown).
-  //     (Clarify / refuse / invalid returned earlier with ctx unchanged.)
+  // 15. Update context ONLY on a real answer
   const isRealAnswer = intent !== "unknown";
   const newCtx = isRealAnswer
     ? {
