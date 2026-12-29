@@ -95,10 +95,10 @@ function buildPhraseList(rows) {
     if (key.length < 3) continue;
     list.push({ phrase: key, districtNames: [...names], source: "ambiguous" });
   }
-  // Exact unit names (districts + talukas) — added so district names like
+  // Exact unit names (districts) — added so district names like
   // "Mumbai City" can be matched literally even when the alias map lacks them.
   for (const r of rows) {
-    if (r.unit_level !== "district") continue; // ← only districts here; talukas are handled by the token fallback below
+    if (r.unit_level !== "district") continue;
     const k = normalizeAliasKey(r.name);
     if (k.length < 3) continue;
     list.push({ phrase: k, districtNames: null, exactRow: r, source: "unit" });
@@ -122,20 +122,15 @@ export function resolveDistrictOrTaluka(lower, db) {
   const wantsDistrict = /\bdistrict\b/.test(lower);
   const wantsTaluka = /\btaluka\b|\btehsil\b|\btaluk\b/.test(lower);
 
-  // Build a "flattened" copy of the question where spaces are removed:
-  // matches the normalizeAliasKey form ("mumbaicity"). We ALSO keep the spaced
-  // version for word-boundary safety.
   const qRaw = lower
     .toLowerCase()
     .replace(/[-_/]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const qKey = normalizeAliasKey(qRaw); // spaces removed, matches alias keys
+  const qKey = normalizeAliasKey(qRaw);
 
   const phrases = buildPhraseList(rows);
 
-  // Find every phrase that is a substring of qKey, and remember its position
-  // and length in qKey-space.
   const rawHits = [];
   for (const p of phrases) {
     if (!p.phrase || p.phrase.length < 3) continue;
@@ -146,7 +141,6 @@ export function resolveDistrictOrTaluka(lower, db) {
     }
   }
 
-  // Keep longest match at each position; drop any match contained in a longer one.
   rawHits.sort((a, b) => b.end - b.start - (a.end - a.start));
   const kept = [];
   for (const h of rawHits) {
@@ -154,7 +148,6 @@ export function resolveDistrictOrTaluka(lower, db) {
     if (!contained) kept.push(h);
   }
 
-  // If any kept hits, resolve them.
   const out = [];
   if (kept.length > 0) {
     for (const h of kept) {
@@ -170,7 +163,6 @@ export function resolveDistrictOrTaluka(lower, db) {
           if (byNorm.has(nk)) rowsForHit.push(...byNorm.get(nk));
         }
       } else {
-        // alias
         const dn = h.districtNames[0];
         const nk = normalizeAliasKey(dn);
         rowsForHit = byNorm.has(nk) ? [...byNorm.get(nk)] : [];
@@ -182,7 +174,6 @@ export function resolveDistrictOrTaluka(lower, db) {
         rowsForHit = rowsForHit.filter((r) => r.unit_level === "taluka");
       if (rowsForHit.length === 0) continue;
 
-      // Dedup by unit_key
       const seen = new Set();
       rowsForHit = rowsForHit.filter((r) => {
         if (seen.has(r.unit_key)) return false;
@@ -199,18 +190,23 @@ export function resolveDistrictOrTaluka(lower, db) {
     }
   }
 
-  // Fallback: token-by-token exact + fuzzy (for typos, Devanagari not in aliases, etc.)
-  // Fallback: token-by-token exact + fuzzy (for typos, Devanagari not in aliases, etc.)
+  // Tokens already covered by a longer phrase-scan hit must NOT re-match in
+  // the token fallback (e.g. "mumbai" inside "mumbaicity" → district
+  // "Mumbai City" must not also pull in the "Mumbai" taluka row).
+  const phraseTokens = kept.map((h) => h.phrase);
+
   const tokens = lower.split(/[^a-z0-9\u0900-\u097F]+/).filter(Boolean);
-  // Seed `matches` with phrase-scan hits so token fallback appends to them.
   const matches = out;
-  // Track which unit_keys are already present so we do not double-count.
   const alreadyKeys = new Set(
     out.flatMap((o) => o.rows.map((r) => r.unit_key)),
   );
   for (const tok of tokens) {
     const key = normalizeAliasKey(tok);
     if (key.length < 3) continue;
+    // Skip only if this token is a STRICT substring of a longer matched phrase
+    // (e.g. "mumbai" inside "mumbaicity"). A token equal to the phrase itself
+    // (e.g. "ahilyanagar") must still be allowed to match.
+    if (phraseTokens.some((pt) => pt !== key && pt.includes(key))) continue;
     let rowsForTok = null;
     if (byNorm.has(key)) rowsForTok = byNorm.get(key);
     if (!rowsForTok) {
@@ -235,14 +231,9 @@ export function resolveDistrictOrTaluka(lower, db) {
       rowsForTok = rowsForTok.filter((r) => r.unit_level === "district");
     else if (wantsTaluka && !wantsDistrict)
       rowsForTok = rowsForTok.filter((r) => r.unit_level === "taluka");
-    // Avoid duplicates already captured by the phrase scan.
     rowsForTok = rowsForTok.filter((r) => !alreadyKeys.has(r.unit_key));
     if (rowsForTok.length === 0) continue;
 
-    // If the fuzzy candidate is ambiguous (multiple unit_keys at equal distance),
-    // prefer district-level rows unless the user explicitly asked for a taluka.
-    // This keeps "Nasik"/"Aurangabad" resolving to their district while leaving
-    // exact taluka matches (e.g. "shirur" via phrase scan) unaffected.
     const distinctKeys = new Set(rowsForTok.map((r) => r.unit_key));
     if (distinctKeys.size > 1) {
       const districtRows = rowsForTok.filter(
@@ -254,7 +245,7 @@ export function resolveDistrictOrTaluka(lower, db) {
         const talukaRows = rowsForTok.filter((r) => r.unit_level === "taluka");
         if (talukaRows.length > 0) rowsForTok = talukaRows;
       } else {
-        continue; // genuinely ambiguous; let step 6 / step 11 handle it
+        continue;
       }
     }
 

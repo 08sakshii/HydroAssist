@@ -20,6 +20,10 @@ import {
   isYearOnly,
   INTENTS,
 } from "./intents.js";
+import {
+  isLlmUnderstandingEnabled,
+  interpretWithLlm,
+} from "./llm/understanding.js";
 import { readFileSync } from "node:fs";
 import { makeT } from "./i18n.js";
 import {
@@ -253,7 +257,6 @@ export async function ask(input, deps) {
   // Before clarifying, prefer the district when a single token resolves to
   // BOTH a district and a same-named taluka (e.g. "Nagpur" → Nagpur district
   // + Nagpur taluka). That is NOT ambiguity — the district is the default.
-  // (This is the same rule extractSlots applies later for Nasik/Aurangabad.)
   for (const n of names) {
     const hasDist = n.rows.some((r) => r.unit_level === "district");
     const hasTal = n.rows.some((r) => r.unit_level === "taluka");
@@ -348,10 +351,67 @@ export async function ask(input, deps) {
   // 8. Route
   const routed = routeIntent(lower, ents, ctx);
   let intent = routed.intent;
-  const followUp = routed.followUp;
+  let followUp = routed.followUp;
+
+  // 8b. LLM understanding fallback — ONLY when rules returned unknown,
+  //     no structured selection, and the LLM flags are on.
+  //     Never runs before the step-1 refusal check (that returns earlier).
+  let llmInfo = null;
+  let llmSlots = null;
+  let llmInterpretation = null;
+  let llmAccepted = false;
+  if (
+    intent === "unknown" &&
+    !input.selection &&
+    deps.llm &&
+    isLlmUnderstandingEnabled(deps.llm)
+  ) {
+    const interp = await interpretWithLlm(
+      { question, language, ctx, ents, db, glossary },
+      deps.llm,
+    );
+    llmInfo = {
+      provider: interp.provider ?? null,
+      outcome: interp.outcome ?? null,
+      ms: interp.ms ?? null,
+    };
+    if (interp.ok) {
+      if (interp.intent === "refuse") {
+        return buildResponse({
+          intent: "refuse",
+          slots: {},
+          language,
+          answer: t(language, "refusal.injection"),
+          facts: [],
+          sources: [],
+          warnings: [],
+          refused: true,
+          clarification: null,
+          followUps: [],
+          interpretation: `Interpreted with AI assistance: ${question}`,
+          context: unchanged(ctx),
+          llm: llmInfo,
+          answeredBy: "llm",
+        });
+      }
+      intent = interp.intent;
+      followUp = interp.isFollowUp || followUp;
+      llmSlots = interp.slots || {};
+      llmInterpretation = `Interpreted with AI assistance: ${question}`;
+      llmAccepted = true;
+    }
+  }
 
   // 9. Slots
   const slots = extractSlots(lower, ents);
+  if (llmAccepted && llmSlots) {
+    // Deterministic extractor wins; LLM fills only what the rules missed.
+    for (const [k, v] of Object.entries(llmSlots)) {
+      if (v !== undefined && v !== null && slots[k] === undefined) {
+        slots[k] = v;
+      }
+    }
+  }
   if (selectionSlots) {
     Object.assign(slots, selectionSlots);
 
@@ -464,6 +524,7 @@ export async function ask(input, deps) {
   const interpretation = interpretationParts.length
     ? `I understood: ${interpretationParts.join(", ")}.`
     : null;
+  const finalInterpretation = llmInterpretation || interpretation;
 
   // 13. Dispatch
   const handlerCtx = {
@@ -551,6 +612,8 @@ export async function ask(input, deps) {
     });
   }
 
+  const answeredBy = llmAccepted ? "llm" : llmInfo ? "template" : "rules";
+
   return buildResponse({
     intent,
     slots: {
@@ -568,8 +631,10 @@ export async function ask(input, deps) {
     refused: false,
     clarification: null,
     followUps: result.followUps || [],
-    interpretation,
+    interpretation: finalInterpretation,
     context: newCtx,
+    llm: llmInfo,
+    answeredBy,
   });
 }
 
@@ -670,5 +735,6 @@ function buildResponse(obj) {
     interpretation: obj.interpretation || null,
     followUps: obj.followUps || [],
     context: obj.context || emptyContext(),
+    llm: obj.llm || null,
   };
 }

@@ -212,5 +212,5 @@ export function createLlm(deps = {}) {
     };
   }
 
-  return { generateJson, callStats };
+  return { generateJson, callStats, cfg };
 }
