@@ -11,7 +11,11 @@ import {
 import { useTranslation } from "react-i18next";
 import PageHeader from "../components/PageHeader";
 import ApiError from "../components/ApiError";
-import { askAssistant, getUnitCategoryCounts } from "../services/api";
+import {
+  askAssistant,
+  getUnitCategoryCounts,
+  getAssistantHealth,
+} from "../services/api";
 import { INGRES_HOME } from "../config/links";
 
 const STORAGE_KEY = "hydroassist.assistant.v1";
@@ -73,6 +77,7 @@ export default function Assistant() {
   const [voiceError, setVoiceError] = useState("");
   const [apiError, setApiError] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [health, setHealth] = useState(null);
   const [conversationId, setConversationId] = useState(() =>
     crypto.randomUUID(),
   );
@@ -96,6 +101,21 @@ export default function Assistant() {
           setApiError(err.message || "Failed to reach the API");
           setChecking(false);
         }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Fetch assistant health once on mount (for the AI-mode footnote).
+  useEffect(() => {
+    let cancelled = false;
+    getAssistantHealth()
+      .then((h) => {
+        if (!cancelled) setHealth(h);
+      })
+      .catch(() => {
+        // health is optional; ignore failures
       });
     return () => {
       cancelled = true;
@@ -336,6 +356,13 @@ export default function Assistant() {
         </div>
       )}
 
+      {health?.llm?.enabled && (
+        <p className="mb-2 text-[11px] text-muted">
+          AI mode: your question text may be processed by a third-party AI
+          service.
+        </p>
+      )}
+
       <div className="card p-2 flex items-center gap-2 shadow-sm relative">
         <button
           onClick={toggleListening}
@@ -384,6 +411,11 @@ function AssistantMessage({
   return (
     <div className="flex justify-start">
       <div className="bg-subtle border border-border/50 rounded-2xl rounded-tl-sm px-5 py-4 max-w-[90%] text-sm">
+        {data.answeredBy === "llm" && (
+          <span className="inline-block mb-1 text-[10px] font-medium uppercase tracking-wide text-teal">
+            AI-assisted
+          </span>
+        )}
         <p className="text-ink leading-relaxed">{data.answer}</p>
 
         {/* Interpretation line */}

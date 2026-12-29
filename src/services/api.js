@@ -199,3 +199,6 @@ export async function askAssistant(payload) {
   }
   return res.json();
 }
+export async function getAssistantHealth() {
+  return fetchJson(`/assistant/health`);
+}

@@ -360,7 +360,7 @@ export async function ask(input, deps) {
   let followUp = routed.followUp;
 
   // 8b. LLM understanding fallback — ONLY when rules returned unknown,
-  //     no structured selection, and the LLM flags are on.
+  //     no structured selection, no modeOverride=rules, and the LLM flags are on.
   //     Never runs before the step-1 refusal check (that returns earlier).
   let llmInfo = null;
   let llmSlots = null;
@@ -370,6 +370,7 @@ export async function ask(input, deps) {
     intent === "unknown" &&
     !input.selection &&
     deps.llm &&
+    deps.modeOverride !== "rules" &&
     isLlmUnderstandingEnabled(deps.llm)
   ) {
     const interp = await interpretWithLlm(
@@ -561,12 +562,12 @@ export async function ask(input, deps) {
   }
 
   // 13b. Grounded rewording (Stage 3) — ONLY for the phrasing intents when
-  //      the LLM flags are on. Body is reworded; mandatory sentences are
-  //      appended by code; warnings/sources/facts/table/followUps unchanged.
+  //      the LLM flags are on (and not overridden to rules).
   let phrasingInfo = null;
   let phrasingAccepted = false;
   if (
     deps.llm &&
+    deps.modeOverride !== "rules" &&
     isPhrasingEnabled(deps.llm) &&
     INTENTS_FOR_PHRASING.includes(intent)
   ) {

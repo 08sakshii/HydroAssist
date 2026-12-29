@@ -19,6 +19,7 @@ import { logQuery } from "./logging.js";
 import { checkRate } from "./rateLimit.js";
 import { ask } from "../assistant/index.js";
 import { createLlm } from "../assistant/llm/index.js";
+import { LLM_CONFIG } from "../assistant/config.js";
 
 const SERVER_STARTED_AT = new Date().toISOString();
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,29 @@ const templates = {
 
 // One LLM client for the process (in-memory caps/cache/breaker).
 const llm = createLlm();
+
+// Dev-only per-request override (x-assistant-mode: rules | llm).
+// Honoured only when ASSISTANT_ALLOW_MODE_OVERRIDE=true. The `llm` value
+// additionally requires the master flag ASSISTANT_LLM=on (OFF stays safe).
+function resolveModeOverride(req) {
+  const raw = req.headers["x-assistant-mode"];
+  if (!raw) return undefined;
+  const mode = String(raw).toLowerCase();
+  if (mode !== "rules" && mode !== "llm") return undefined;
+  if (!LLM_CONFIG.allowModeOverride) {
+    console.warn(
+      "[routes] x-assistant-mode ignored: ASSISTANT_ALLOW_MODE_OVERRIDE=false",
+    );
+    return undefined;
+  }
+  if (mode === "llm" && !LLM_CONFIG.enabled) {
+    console.warn(
+      "[routes] x-assistant-mode=llm ignored: ASSISTANT_LLM=off (master flag)",
+    );
+    return undefined;
+  }
+  return mode;
+}
 
 const router = Router();
 
@@ -136,6 +160,7 @@ router.post("/assistant/ask", async (req, res, next) => {
     const language = ["en", "hi", "mr"].includes(body.language)
       ? body.language
       : "en";
+    const modeOverride = resolveModeOverride(req);
 
     const start = Date.now();
     const result = await ask(
@@ -147,7 +172,7 @@ router.post("/assistant/ask", async (req, res, next) => {
         contextDecision: body.contextDecision,
         selection: body.selection,
       },
-      { db: getDb(), templates, glossary, llm },
+      { db: getDb(), templates, glossary, llm, modeOverride },
     );
     const latencyMs = Date.now() - start;
 

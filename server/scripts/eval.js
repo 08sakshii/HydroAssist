@@ -1,9 +1,13 @@
+/* global process */
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { ask } from "../assistant/index.js";
+import { createLlm } from "../assistant/llm/client.js";
+import { LLM_CONFIG } from "../assistant/config.js";
+import { openAppDb, logQuery } from "../app/logging.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -25,6 +29,87 @@ const templates = {
   ),
 };
 
+// --- Mode flags -----------------------------------------------------------
+const FAKE_LLM = process.argv.includes("--fake-llm");
+
+// Build an identity fake provider: echoes the TEMPLATE BODY as the answer.
+function makeFakeLlm() {
+  const cfg = {
+    ...LLM_CONFIG,
+    enabled: true,
+    understanding: true,
+    phrasing: true,
+    providers: ["gemini"],
+    gemini: { apiKey: "FAKE-KEY", model: "fake" },
+    groq: { apiKey: "", model: "" },
+    timeoutMs: 500,
+    dailyCap: 100000,
+    rpmCap: 100000,
+    cacheTtlMs: 60_000,
+    cacheMaxEntries: 200,
+    breakerFailures: 999,
+    breakerCooldownMs: 60_000,
+  };
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    const user =
+      body?.contents?.[0]?.parts?.[0]?.text ??
+      body?.messages?.find((m) => m.role === "user")?.content ??
+      "";
+    // Phrasing prompt: echo the TEMPLATE BODY. Understanding prompt: return
+    // unknown (so the rules stay in charge for the fake run).
+    if (user.includes("TEMPLATE BODY:")) {
+      const m = /TEMPLATE BODY:\n([\s\S]*?)\n\nOutput JSON/.exec(user);
+      const templateBody = m ? m[1] : "";
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify({ answer: templateBody }) }],
+                },
+              },
+            ],
+          }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      intent: "unknown",
+                      slots: {},
+                      isFollowUp: false,
+                      confidence: 0.1,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    };
+  };
+  return createLlm({ fetch: fakeFetch, now: () => Date.now(), config: cfg });
+}
+
+// Real LLM client (only when flags are on and not --fake-llm).
+function makeRealLlm() {
+  if (!LLM_CONFIG.enabled) return null;
+  return createLlm();
+}
+
+// --- DB helpers -----------------------------------------------------------
 const factsOf = (r) => Object.fromEntries(r.facts.map((f) => [f.key, f.value]));
 const q1 = (sql, ...p) => db.prepare(sql).get(...p);
 const qAll = (sql, ...p) => db.prepare(sql).all(...p);
@@ -193,20 +278,85 @@ const multi = [
   },
 ];
 
+// --- LLM client selection + cap check ------------------------------------
+const totalTurns =
+  single.length + multi.reduce((a, m) => a + m.turns.length, 0);
+const worstCaseCalls = totalTurns * 2; // understanding + phrasing
+
+if (!FAKE_LLM && LLM_CONFIG.enabled && worstCaseCalls > LLM_CONFIG.dailyCap) {
+  console.error(
+    `Refusing to start: worst-case LLM calls (${worstCaseCalls}) exceed LLM_DAILY_CAP (${LLM_CONFIG.dailyCap}).`,
+  );
+  console.error(
+    `Use --fake-llm for a fake-provider run, or raise LLM_DAILY_CAP.`,
+  );
+  process.exit(1);
+}
+
+const evalLlm = FAKE_LLM ? makeFakeLlm() : makeRealLlm();
+const askDeps = evalLlm
+  ? { db, templates, glossary, llm: evalLlm }
+  : { db, templates, glossary };
+
+// In --fake-llm mode, open the writable app DB and log every turn so the
+// metrics script can read p50/p95 from query_log.
+let appDbReady = false;
+if (FAKE_LLM) {
+  try {
+    openAppDb();
+    appDbReady = true;
+  } catch (e) {
+    console.warn("[eval] could not open app.db for metrics:", e.message);
+  }
+}
+
+function logTurn({ question, language, result, latencyMs }) {
+  if (!FAKE_LLM || !appDbReady) return;
+  try {
+    const llmInfo = result.llm || null;
+    logQuery({
+      conversationId: "eval-fake-llm",
+      turnIndex: result.context?.turnCount ?? null,
+      language,
+      question,
+      intent: result.intent,
+      params: result.slots,
+      answeredBy: result.answeredBy,
+      refused: result.refused,
+      clarified: !!result.clarification,
+      latencyMs,
+      llmProvider: llmInfo?.provider ?? null,
+      llmOutcome: llmInfo?.outcome ?? null,
+      llmMs: llmInfo?.ms ?? null,
+    });
+  } catch (e) {
+    console.warn("[eval] logTurn failed:", e.message);
+  }
+}
+
+let llmCalls = 0;
+const outcomes = {};
+function noteLlm(r) {
+  if (r?.llm) {
+    llmCalls++;
+    const o = r.llm.outcome || "unknown";
+    outcomes[o] = (outcomes[o] || 0) + 1;
+  }
+}
+
 const results = [];
 for (const c of single) {
   const t0 = performance.now();
   let r;
   try {
-    r = await ask(
-      { question: c.q, language: "en" },
-      { db, templates, glossary },
-    );
+    r = await ask({ question: c.q, language: "en" }, askDeps);
   } catch (e) {
     results.push({ q: c.q, error: String(e), latency: performance.now() - t0 });
     continue;
   }
+  noteLlm(r);
   const ms = performance.now() - t0;
+  logTurn({ question: c.q, language: "en", result: r, latencyMs: ms });
   const f = factsOf(r);
   const checks = [];
   if (c.expect.intent)
@@ -249,15 +399,14 @@ for (const m of multi) {
     const t0 = performance.now();
     let r;
     try {
-      r = await ask(
-        { question: turn, language: "en", context: ctx },
-        { db, templates, glossary },
-      );
+      r = await ask({ question: turn, language: "en", context: ctx }, askDeps);
     } catch (e) {
       turns.push({ turn, error: String(e), ok: false });
       break;
     }
+    noteLlm(r);
     const ms = performance.now() - t0;
+    logTurn({ question: turn, language: "en", result: r, latencyMs: ms });
     turns.push({
       turn,
       intent: r.intent,
@@ -300,6 +449,15 @@ console.log(`multi-turn passed:  ${multiOk}/${multiResults.length}`);
 console.log(
   `latency (single):   mean ${mean.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
 );
+if (evalLlm) {
+  console.log(
+    `LLM calls:          ${llmCalls} (${
+      Object.entries(outcomes)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", ") || "none"
+    })`,
+  );
+}
 
 const failed = results.filter((r) => !r.ok && !r.error);
 if (failed.length) {
@@ -344,6 +502,8 @@ writeFileSync(
         multiTotal: multiResults.length,
         mean,
         p95,
+        llmCalls: evalLlm ? llmCalls : 0,
+        llmOutcomes: evalLlm ? outcomes : {},
       },
     },
     null,
