@@ -154,7 +154,11 @@ export function createLlm(deps = {}) {
         noteCall(name);
         res = await callProvider(name, { system, user, maxTokens });
         if (res.ok) break;
-        if (res.outcome === "timeout" || res.outcome === "server_error") {
+        if (
+          res.outcome === "timeout" ||
+          res.outcome === "server_error" ||
+          res.outcome === "blocked"
+        ) {
           attempt++;
           continue;
         }

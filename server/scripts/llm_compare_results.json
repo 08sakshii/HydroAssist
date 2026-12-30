@@ -1,0 +1,276 @@
+{
+  "rows": [
+    {
+      "q": "which areas are in the red zone",
+      "rules": {
+        "intent": "unknown",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 58
+      },
+      "llm": {
+        "intent": "list_units",
+        "answeredBy": "llm",
+        "refused": false,
+        "facts": 2,
+        "llmOutcome": "accepted",
+        "llmProvider": "groq",
+        "ms": 1164
+      },
+      "verdict": "improved"
+    },
+    {
+      "q": "tell me about the district that starts with pun",
+      "rules": {
+        "intent": "unknown",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 17
+      },
+      "llm": {
+        "intent": "unknown",
+        "answeredBy": "template",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": "rejected",
+        "llmProvider": "groq",
+        "ms": 964
+      },
+      "verdict": "no-help"
+    },
+    {
+      "q": "how bad is the water situation in solapur",
+      "rules": {
+        "intent": "district_status",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 9,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 14
+      },
+      "llm": {
+        "intent": "district_status",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 9,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 10
+      },
+      "verdict": "same"
+    },
+    {
+      "q": "show me the worst performing districts",
+      "rules": {
+        "intent": "unknown",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 8
+      },
+      "llm": {
+        "intent": "rank_districts",
+        "answeredBy": "llm",
+        "refused": false,
+        "facts": 6,
+        "llmOutcome": "accepted",
+        "llmProvider": "groq",
+        "ms": 713
+      },
+      "verdict": "improved"
+    },
+    {
+      "q": "what's going on with groundwater in akola",
+      "rules": {
+        "intent": "district_status",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 8,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 11
+      },
+      "llm": {
+        "intent": "district_status",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 8,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 11
+      },
+      "verdict": "same"
+    },
+    {
+      "q": "list places that are in trouble",
+      "rules": {
+        "intent": "unknown",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 6
+      },
+      "llm": {
+        "intent": "list_units",
+        "answeredBy": "llm",
+        "refused": false,
+        "facts": 2,
+        "llmOutcome": "accepted",
+        "llmProvider": "groq",
+        "ms": 1065
+      },
+      "verdict": "improved"
+    },
+    {
+      "q": "compare the situation in pune and solapur",
+      "rules": {
+        "intent": "compare_districts",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 3,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 16
+      },
+      "llm": {
+        "intent": "compare_districts",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 3,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 13
+      },
+      "verdict": "same"
+    },
+    {
+      "q": "give me the history for nashik",
+      "rules": {
+        "intent": "district_status",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 9,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 15
+      },
+      "llm": {
+        "intent": "district_status",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 9,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 9
+      },
+      "verdict": "same"
+    },
+    {
+      "q": "what does stage of extraction mean",
+      "rules": {
+        "intent": "unknown",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 5
+      },
+      "llm": {
+        "intent": "explain_term",
+        "answeredBy": "llm",
+        "refused": false,
+        "facts": 0,
+        "llmOutcome": "accepted",
+        "llmProvider": "groq",
+        "ms": 770
+      },
+      "verdict": "improved"
+    },
+    {
+      "q": "where does this data come from",
+      "rules": {
+        "intent": "data_sources",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 1,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 4
+      },
+      "llm": {
+        "intent": "data_sources",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 1,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 4
+      },
+      "verdict": "same"
+    },
+    {
+      "q": "how many units are there",
+      "rules": {
+        "intent": "unit_counts",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 7,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 5
+      },
+      "llm": {
+        "intent": "unit_counts",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 7,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 4
+      },
+      "verdict": "same"
+    },
+    {
+      "q": "what can be done in solapur",
+      "rules": {
+        "intent": "improvement_arithmetic",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 3,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 1247
+      },
+      "llm": {
+        "intent": "improvement_arithmetic",
+        "answeredBy": "rules",
+        "refused": false,
+        "facts": 3,
+        "llmOutcome": null,
+        "llmProvider": null,
+        "ms": 2
+      },
+      "verdict": "same"
+    }
+  ],
+  "summary": {
+    "improved": 4,
+    "same": 7,
+    "noHelp": 1,
+    "changed": 0,
+    "rulesAnswered": 7,
+    "llmAnswered": 11
+  }
+}

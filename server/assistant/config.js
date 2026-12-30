@@ -1,3 +1,16 @@
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+// Load server/.env if present (Node 24 built-in; no dotenv package).
+// Runs before LLM_CONFIG is computed below, so `.env` works for every entry
+// point (server, probe, eval).
+try {
+  process.loadEnvFile(
+    join(dirname(fileURLToPath(import.meta.url)), "..", ".env"),
+  );
+} catch {
+  // no .env file — fall back to the shell environment
+}
 export const CONFIG = {
   CONTEXT_IDLE_CONFIRM_MS: 30 * 60 * 1000,
   CONVERSATION_EXPIRE_MS: 24 * 60 * 60 * 1000,
@@ -66,7 +79,9 @@ function envStr(name, fallback) {
 }
 function envNum(name, fallback) {
   const n = Number(process.env[name]);
-  return Number.isFinite(n) && process.env[name] !== undefined && process.env[name] !== ""
+  return Number.isFinite(n) &&
+    process.env[name] !== undefined &&
+    process.env[name] !== ""
     ? n
     : fallback;
 }
