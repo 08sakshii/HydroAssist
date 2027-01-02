@@ -10,17 +10,17 @@ body; understanding returns `unknown` so the rules stay in charge).
 
 | Metric | Value |
 |---|---|
-| Total LLM attempts (rows with `llm_outcome`) | 105 |
-| Accepted | 103 |
-| Rejected / failed | 2 |
-| Acceptance rate | 98.1% |
-| Fallback rate (rejected / total) | 1.9% |
+| Total LLM attempts (rows with `llm_outcome`) | 110 |
+| Accepted | 105 |
+| Rejected / failed | 5 |
+| Acceptance rate | 95.5% |
+| Fallback rate (rejected / total) | 4.5% |
 
 ## Latency (`llm_ms`)
 
 | Metric | Value |
 |---|---|
-| n (rows with a numeric `llm_ms`) | 105 |
+| n (rows with a numeric `llm_ms`) | 109 |
 | p50 | 0 ms |
 | p95 | 1 ms |
 
@@ -28,27 +28,30 @@ body; understanding returns `unknown` so the rules stay in charge).
 
 | Outcome | Count |
 |---|---|
-| accepted | 103 |
-| rejected | 2 |
+| accepted | 105 |
+| rejected | 4 |
+| no_key | 1 |
 
 ## Validator rejections by type
 
 | Validator outcome | Count |
 |---|---|
-| rejected | 2 |
+| rejected | 4 |
 
 ## Providers (`llm_provider`)
 
 | Provider | Count |
 |---|---|
 | gemini | 105 |
+| groq | 4 |
+| unknown | 1 |
 
 ## `answered_by`
 
 | answered_by | Count |
 |---|---|
-| llm | 103 |
-| template | 2 |
+| llm | 105 |
+| template | 5 |
 
 ## Notes
 

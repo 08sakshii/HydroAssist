@@ -9,18 +9,18 @@
         "facts": 0,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 58
+        "ms": 19
       },
       "llm": {
-        "intent": "list_units",
-        "answeredBy": "llm",
+        "intent": "unknown",
+        "answeredBy": "template",
         "refused": false,
-        "facts": 2,
-        "llmOutcome": "accepted",
+        "facts": 0,
+        "llmOutcome": "rejected",
         "llmProvider": "groq",
-        "ms": 1164
+        "ms": 2037
       },
-      "verdict": "improved"
+      "verdict": "no-help"
     },
     {
       "q": "tell me about the district that starts with pun",
@@ -31,7 +31,7 @@
         "facts": 0,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 17
+        "ms": 6
       },
       "llm": {
         "intent": "unknown",
@@ -40,7 +40,7 @@
         "facts": 0,
         "llmOutcome": "rejected",
         "llmProvider": "groq",
-        "ms": 964
+        "ms": 833
       },
       "verdict": "no-help"
     },
@@ -53,18 +53,18 @@
         "facts": 9,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 14
+        "ms": 45
       },
       "llm": {
         "intent": "district_status",
-        "answeredBy": "rules",
+        "answeredBy": "template",
         "refused": false,
         "facts": 9,
-        "llmOutcome": null,
+        "llmOutcome": "blocked",
         "llmProvider": null,
-        "ms": 10
+        "ms": 1638
       },
-      "verdict": "same"
+      "verdict": "changed"
     },
     {
       "q": "show me the worst performing districts",
@@ -75,7 +75,7 @@
         "facts": 0,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 8
+        "ms": 7
       },
       "llm": {
         "intent": "rank_districts",
@@ -84,7 +84,7 @@
         "facts": 6,
         "llmOutcome": "accepted",
         "llmProvider": "groq",
-        "ms": 713
+        "ms": 1648
       },
       "verdict": "improved"
     },
@@ -97,18 +97,18 @@
         "facts": 8,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 11
+        "ms": 5
       },
       "llm": {
         "intent": "district_status",
-        "answeredBy": "rules",
+        "answeredBy": "template",
         "refused": false,
         "facts": 8,
-        "llmOutcome": null,
+        "llmOutcome": "blocked",
         "llmProvider": null,
-        "ms": 11
+        "ms": 1803
       },
-      "verdict": "same"
+      "verdict": "changed"
     },
     {
       "q": "list places that are in trouble",
@@ -122,15 +122,15 @@
         "ms": 6
       },
       "llm": {
-        "intent": "list_units",
-        "answeredBy": "llm",
+        "intent": "unknown",
+        "answeredBy": "template",
         "refused": false,
-        "facts": 2,
-        "llmOutcome": "accepted",
-        "llmProvider": "groq",
-        "ms": 1065
+        "facts": 0,
+        "llmOutcome": "rate_limited",
+        "llmProvider": null,
+        "ms": 30
       },
-      "verdict": "improved"
+      "verdict": "no-help"
     },
     {
       "q": "compare the situation in pune and solapur",
@@ -141,18 +141,18 @@
         "facts": 3,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 16
+        "ms": 10
       },
       "llm": {
         "intent": "compare_districts",
-        "answeredBy": "rules",
+        "answeredBy": "llm",
         "refused": false,
         "facts": 3,
-        "llmOutcome": null,
-        "llmProvider": null,
-        "ms": 13
+        "llmOutcome": "accepted",
+        "llmProvider": "groq",
+        "ms": 738
       },
-      "verdict": "same"
+      "verdict": "changed"
     },
     {
       "q": "give me the history for nashik",
@@ -163,18 +163,18 @@
         "facts": 9,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 15
+        "ms": 3
       },
       "llm": {
         "intent": "district_status",
-        "answeredBy": "rules",
+        "answeredBy": "template",
         "refused": false,
         "facts": 9,
-        "llmOutcome": null,
+        "llmOutcome": "rate_limited",
         "llmProvider": null,
-        "ms": 9
+        "ms": 37
       },
-      "verdict": "same"
+      "verdict": "changed"
     },
     {
       "q": "what does stage of extraction mean",
@@ -185,18 +185,18 @@
         "facts": 0,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 5
+        "ms": 3
       },
       "llm": {
-        "intent": "explain_term",
-        "answeredBy": "llm",
+        "intent": "unknown",
+        "answeredBy": "template",
         "refused": false,
         "facts": 0,
-        "llmOutcome": "accepted",
-        "llmProvider": "groq",
-        "ms": 770
+        "llmOutcome": "rate_limited",
+        "llmProvider": null,
+        "ms": 29
       },
-      "verdict": "improved"
+      "verdict": "no-help"
     },
     {
       "q": "where does this data come from",
@@ -207,7 +207,7 @@
         "facts": 1,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 4
+        "ms": 3
       },
       "llm": {
         "intent": "data_sources",
@@ -216,7 +216,7 @@
         "facts": 1,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 4
+        "ms": 2
       },
       "verdict": "same"
     },
@@ -229,18 +229,18 @@
         "facts": 7,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 5
+        "ms": 3
       },
       "llm": {
         "intent": "unit_counts",
-        "answeredBy": "rules",
+        "answeredBy": "template",
         "refused": false,
         "facts": 7,
-        "llmOutcome": null,
+        "llmOutcome": "rate_limited",
         "llmProvider": null,
-        "ms": 4
+        "ms": 20
       },
-      "verdict": "same"
+      "verdict": "changed"
     },
     {
       "q": "what can be done in solapur",
@@ -251,26 +251,26 @@
         "facts": 3,
         "llmOutcome": null,
         "llmProvider": null,
-        "ms": 1247
+        "ms": 65
       },
       "llm": {
         "intent": "improvement_arithmetic",
-        "answeredBy": "rules",
+        "answeredBy": "template",
         "refused": false,
         "facts": 3,
-        "llmOutcome": null,
+        "llmOutcome": "rate_limited",
         "llmProvider": null,
-        "ms": 2
+        "ms": 34
       },
-      "verdict": "same"
+      "verdict": "changed"
     }
   ],
   "summary": {
-    "improved": 4,
-    "same": 7,
-    "noHelp": 1,
-    "changed": 0,
+    "improved": 1,
+    "same": 1,
+    "noHelp": 4,
+    "changed": 6,
     "rulesAnswered": 7,
-    "llmAnswered": 11
+    "llmAnswered": 8
   }
 }
