@@ -103,7 +103,9 @@ from the retrieved facts behind validators. It is **OFF by default** — with
 `LLM_PROVIDERS` is tried in order; a provider without a key is skipped.
 
 - **Gemini** — REST `generateContent`, `responseMimeType: application/json`,
-  temperature 0.
+  temperature 0. _Adapter implemented but not verified with a live key — new
+  `AQ.`-prefixed keys are rejected as `API_KEY_INVALID`; legacy `AIza` keys
+  only._
 - **Groq** — OpenAI-compatible `chat/completions`,
   `response_format: json_object`, temperature 0.
 
@@ -116,21 +118,22 @@ from the retrieved facts behind validators. It is **OFF by default** — with
 
 Timeout (8 s, `AbortController`); retry once on timeout/5xx/blocked; 429 → next
 provider; per-provider circuit breaker (3 consecutive failures → skip 5 min);
-per-minute and daily caps (`LLM_DAILY_CAP`, `LLM_RPM_CAP`, in-memory); in-memory
-cache (hash of purpose+language+input, TTL 1 h, max 200). A cap hit returns
-`disabled` and the code's own answer is used.
+per-minute and daily caps (`LLM_DAILY_CAP`, `LLM_RPM_CAP`, in-memory; default
+daily cap **100** — Groq free tier may be 100/model/day, confirm before
+raising); in-memory cache (hash of purpose+language+input, TTL 1 h, max 200). A
+cap hit returns `disabled` and the code's own answer is used.
 
 ### Configuration (`server/.env`)
 
 See `server/.env.example`. All off by default: `ASSISTANT_LLM=off`,
 `LLM_UNDERSTANDING=on`, `LLM_PHRASING=on`, `LLM_PROVIDERS=gemini,groq`,
-`GEMINI_API_KEY=`, `GEMINI_MODEL=`, `GROQ_API_KEY=`, `GROQ_MODEL=`,
-`LLM_TIMEOUT_MS=8000`, `LLM_DAILY_CAP=200`, `LLM_RPM_CAP=10`,
-`LLM_CACHE_TTL_MS=3600000`, `ASSISTANT_ALLOW_MODE_OVERRIDE=false`,
-`LLM_MIN_CONFIDENCE=0.6`, `LLM_MAX_WORDS=0`.
-`ASSISTANT_ALLOW_MODE_OVERRIDE=true` lets a dev force `rules | llm` per request
-via the `x-assistant-mode` header (ignored, with a log, when false; `llm` also
-requires `ASSISTANT_LLM=on`).
+`GEMINI_API_KEY=`, `GEMINI_MODEL=`, `GROQ_API_KEY=`,
+`GROQ_MODEL=openai/gpt-oss-120b`, `LLM_TIMEOUT_MS=8000`, `LLM_DAILY_CAP=100`,
+`LLM_RPM_CAP=10`, `LLM_CACHE_TTL_MS=3600000`,
+`ASSISTANT_ALLOW_MODE_OVERRIDE=false`, `LLM_MIN_CONFIDENCE=0.6`,
+`LLM_MAX_WORDS=0`. `ASSISTANT_ALLOW_MODE_OVERRIDE=true` lets a dev force
+`rules | llm` per request via the `x-assistant-mode` header (ignored, with a
+log, when false; `llm` also requires `ASSISTANT_LLM=on`).
 
 ### Privacy footnote (UI)
 
@@ -147,15 +150,27 @@ Messages answered with the LLM carry a small **AI-assisted** label
   single, 110/110 intent+numeric, 10/10 refusal, 4/4 multi.
 - **LLM test suites** (fake provider, no network): 14 infra + 13 understanding +
   15 phrasing + 7 reviewed-notes = **49 tests**, all pass.
-- **Real-key comparison** (`scripts/llm_compare.js`, 12 fixed questions,
-  understanding only, Groq `openai/gpt-oss-120b`): rules answered 7/12; with the
-  LLM 11/12. **4 of the 5 questions the rules missed were answered** (accepted
-  after validation); **1 was correctly rejected** by the validator (the model
-  guessed an invalid district key). The 7 rules-answered questions were
-  unchanged (the LLM was not called).
+- **Real-key comparison, understanding only** (`scripts/llm_compare.js`, 12
+  fixed questions, Groq `openai/gpt-oss-120b`, 2 January 2027): rules answered
+  7/12; with the LLM 11/12. **4 of the 5 questions the rules missed were
+  answered** (accepted after validation); **1 was correctly rejected** by the
+  validator (the model guessed an invalid district key). The 7 rules-answered
+  questions were unchanged (the LLM was not called).
+- **Real-key comparison, understanding + phrasing** (same 12 questions, Groq
+  `openai/gpt-oss-120b`, 2 January 2027): rules answered 7/12; with the LLM
+  8/12. One question improved (a rule-missed `rank_districts` recovered by
+  understanding), one was `same`, four were `no-help`, and six `changed` — of
+  which **one was a genuine accepted reword** (`compare_districts`, facts count
+  unchanged) and **five fell back to template** (2 blocked by validators, 3
+  rate-limited before reaching the model). Under the 30 RPM cap used for that
+  run, 5 of 12 questions never reached the model.
 - **Not measured**: a large held-out accuracy delta. The figures above are from
   the fixed 12-question comparison and the regression suite, not a blind
   held-out set.
+
+> On a fixed set of 12 paraphrased questions, the rules alone answered 7 and the
+> LLM understanding step recovered 4 of the other 5 (one model, one run). The
+> LLM is optional, off by default, and every output is validated.
 
 ### Reviewed notes (`notes.json`)
 
@@ -180,6 +195,8 @@ To review a note: open its `source_url`, fix `source_title` if it still says
   source metadata and the notes are unreviewed, so there is nothing vetted to
   rank yet. Retrieval today is deterministic database lookup; generation is the
   LLM under validators.
+- **Authentication + security checklist** and the **versioned refresh workflow →
+  deployment** are designed but not built.
 
 ## Scope & Limits
 
@@ -196,10 +213,17 @@ To review a note: open its `source_url`, fix `source_title` if it still says
 - **Same-name units:** 23 districts share a name with a taluka; the assistant
   prefers the district unless a level word (`district` / `taluka`) is given, and
   clarifies only for same-level duplicates.
+- **Pending data cleanup:** one taluka is mislabelled `ahilyanagar-akola`
+  (should be `Akole`) — `data-pipeline/config/unit_name_fixes.csv`, rebuild
+  owed.
 
 ## Getting Started
 
 ### 1. Build the database
+
+> **Important:** `server/data/hydroassist.db` is **git-ignored**. A fresh clone
+> has no database until you run the pipeline — this is the most common
+> fresh-clone failure.
 
 ```cmd
 cd data-pipeline
