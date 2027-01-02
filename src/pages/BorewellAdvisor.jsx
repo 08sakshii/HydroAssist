@@ -19,10 +19,11 @@ export default function BorewellAdvisor() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- must run before fetch to show spinner on year change; no async chain to move it into
     setLoading(true);
-    setError(null);
     getDistricts(selectedYear)
       .then((d) => {
+        setError(null);
         setDistricts(d);
         setDistrictName(d[0]?.name || "");
         setUnitKey("");
@@ -36,6 +37,7 @@ export default function BorewellAdvisor() {
 
   useEffect(() => {
     if (!districtName) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when district is deselected; early-return guard, no async chain to move it into
       setTalukas([]);
       return;
     }
@@ -51,6 +53,7 @@ export default function BorewellAdvisor() {
 
   useEffect(() => {
     if (!unitKey) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when taluka is deselected; early-return guard, no async chain to move it into
       setTimeline([]);
       return;
     }

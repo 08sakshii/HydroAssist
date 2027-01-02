@@ -1,7 +1,6 @@
 import {
   CONFIG,
   SUPPORTED_LANGUAGES,
-  SLOT_RULES,
   MAX_CLARIFY_ATTEMPTS,
 } from "./config.js";
 import { normalizeQuestion, normalizeYearToken } from "./normalize.js";
@@ -18,7 +17,6 @@ import {
   applySelection,
   validateSlots,
   isYearOnly,
-  INTENTS,
 } from "./intents.js";
 import {
   isLlmUnderstandingEnabled,
@@ -33,16 +31,16 @@ import {
 import { filterReviewedNotes } from "./knowledge/notes.js";
 import { readFileSync } from "node:fs";
 import { makeT } from "./i18n.js";
-import {
-  handleDistrictStatus,
-  handleListUnits,
-  handleUnitLookup,
-  handleUnitTimeline,
-  handleUnitCounts,
-  handleExplainTerm,
-  handleImprovementArithmetic,
-  handleExplainStatus,
-} from "./handlers.js";
+// import {
+//   handleDistrictStatus,
+//   handleListUnits,
+//   handleUnitLookup,
+//   handleUnitTimeline,
+//   handleUnitCounts,
+//   handleExplainTerm,
+//   handleImprovementArithmetic,
+//   handleExplainStatus,
+// } from "./handlers.js";
 
 const NOTES = JSON.parse(
   readFileSync(new URL("./notes.json", import.meta.url), "utf-8"),

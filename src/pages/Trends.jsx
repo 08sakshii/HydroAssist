@@ -24,7 +24,6 @@ export default function Trends() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    setError(null);
     const districtYears = YEARS.filter((y) => y.hasDistrict);
     const missing = YEARS.filter((y) => !y.hasDistrict).map((y) => y.label);
 
@@ -47,6 +46,7 @@ export default function Trends() {
       ),
     ])
       .then(([c, d]) => {
+        setError(null);
         setCounts(c);
         setDistrictData(d.filter(Boolean));
         setMissingYears(missing);

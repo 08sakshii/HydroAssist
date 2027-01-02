@@ -1,4 +1,4 @@
-import { SEVERITY_ORDER, LIST_UNITS_LIMIT } from "./config.js";
+import { LIST_UNITS_LIMIT } from "./config.js";
 
 const HAM_PER_BCM = 100000;
 const toBcm = (ham) => Math.round((ham / HAM_PER_BCM) * 1000) / 1000;
@@ -486,7 +486,7 @@ export function handleUnitCounts({ db, year, language, t }) {
 }
 
 // ---------- explain_term ----------
-export function handleExplainTerm({ db, term, language, glossary, t }) {
+export function handleExplainTerm({ term, language, glossary, t }) {
   if (!term) {
     return {
       answer: t(language, "explain_term.ask"),
@@ -1017,7 +1017,7 @@ export function handleCompareDistricts({
 }
 
 // ---------- trend_state ----------
-export function handleTrendState({ db, year, language, t }) {
+export function handleTrendState({ db, language, t }) {
   const years = db
     .prepare(
       "SELECT year_label, district_verified FROM assessment_year WHERE has_district = 1 ORDER BY year_label",

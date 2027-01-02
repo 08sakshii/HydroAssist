@@ -36,8 +36,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- must run before fetch to show spinner on year change; no async chain to move it into
     setLoading(true);
-    setError(null);
     Promise.all([
       getDistricts(selectedYear),
       getStateSummary(selectedYear),
@@ -46,6 +46,7 @@ export default function Dashboard() {
     ])
       .then(([d, s, u, f]) => {
         if (cancelled) return;
+        setError(null);
         setDistricts(d);
         setStateSummary(s);
         setUnitCounts(u);
@@ -64,6 +65,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!selectedDistrictName) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when district is deselected; early-return guard, no async chain to move it into
       setTalukas([]);
       return;
     }

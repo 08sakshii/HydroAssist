@@ -5,7 +5,7 @@ export class AppError extends Error {
   }
 }
 
-export function errorHandler(err, req, res, next) {
+export function errorHandler(err, res) {
   if (err instanceof AppError) {
     return res.status(err.status).json({
       status: err.status,

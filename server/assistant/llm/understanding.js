@@ -97,7 +97,7 @@ export function buildUnderstandingPrompt({
 }
 
 // Strict validation in code. Anything invalid -> discard.
-export function validateUnderstandingJson(json, { db, ents, glossary }) {
+export function validateUnderstandingJson(json, { db, glossary }) {
   if (!json || typeof json !== "object" || Array.isArray(json)) {
     return { ok: false, outcome: "invalid_json" };
   }

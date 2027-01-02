@@ -1,8 +1,4 @@
-import {
-  normalizeName,
-  normalizeAliasKey,
-  normalizeYearToken,
-} from "./normalize.js";
+import { normalizeAliasKey, normalizeYearToken } from "./normalize.js";
 import { levenshtein, allowedDistance } from "./levenshtein.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -195,6 +191,7 @@ export function resolveDistrictOrTaluka(lower, db) {
   // "Mumbai City" must not also pull in the "Mumbai" taluka row).
   const phraseTokens = kept.map((h) => h.phrase);
 
+  // eslint-disable-next-line no-misleading-character-class -- negated split delimiter: whole Devanagari block is intentional; grapheme-partial matching does not apply
   const tokens = lower.split(/[^a-z0-9\u0900-\u097F]+/).filter(Boolean);
   const matches = out;
   const alreadyKeys = new Set(

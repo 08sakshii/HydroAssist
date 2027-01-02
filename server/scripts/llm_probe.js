@@ -1,4 +1,3 @@
-/* global process */
 // LLM probe — sends 12 fixed paraphrased questions through the UNDERSTANDING
 // step only (no phrasing) with real keys, prints per-question:
 //   provider, latency, valid JSON yes/no, validated intent, accepted/rejected,

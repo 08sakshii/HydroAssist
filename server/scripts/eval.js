@@ -1,4 +1,3 @@
-/* global process */
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -50,7 +49,7 @@ function makeFakeLlm() {
     breakerFailures: 999,
     breakerCooldownMs: 60_000,
   };
-  const fakeFetch = async (url, init) => {
+  const fakeFetch = async (init) => {
     const body = JSON.parse(init.body);
     const user =
       body?.contents?.[0]?.parts?.[0]?.text ??
@@ -110,6 +109,7 @@ function makeRealLlm() {
 }
 
 // --- DB helpers -----------------------------------------------------------
+// eslint-disable-next-line no-unused-vars -- helper kept for fact-level assertions; currently unused (see commented call below)
 const factsOf = (r) => Object.fromEntries(r.facts.map((f) => [f.key, f.value]));
 const q1 = (sql, ...p) => db.prepare(sql).get(...p);
 const qAll = (sql, ...p) => db.prepare(sql).all(...p);
@@ -357,7 +357,7 @@ for (const c of single) {
   noteLlm(r);
   const ms = performance.now() - t0;
   logTurn({ question: c.q, language: "en", result: r, latencyMs: ms });
-  const f = factsOf(r);
+  //const f = factsOf(r);
   const checks = [];
   if (c.expect.intent)
     checks.push({

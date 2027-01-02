@@ -14,9 +14,9 @@ export default function CompareDistricts() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    setError(null);
     getDistricts(selectedYear)
       .then((d) => {
+        setError(null);
         setDistricts(d);
         setSelectedIds([d[0]?.name, d[1]?.name, d[2]?.name].filter(Boolean));
       })

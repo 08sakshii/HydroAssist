@@ -27,10 +27,11 @@ export default function DataExplorer() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- must run before fetch to show spinner on year change; no async chain to move it into
     setLoading(true);
-    setError(null);
     getDistricts(selectedYear)
       .then((d) => {
+        setError(null);
         setDistricts(d);
         setLoading(false);
       })

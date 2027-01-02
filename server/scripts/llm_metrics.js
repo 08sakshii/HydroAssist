@@ -1,4 +1,3 @@
-/* global process */
 // Compute LLM metrics from query_log (rows with llm_outcome IS NOT NULL)
 // and write docs/llm-metrics.md. Counts only; no secrets, no question text.
 //

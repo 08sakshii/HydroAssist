@@ -74,7 +74,7 @@ test("reg: Pune 2024 then 'and in 2022' repeats district_status for 2022", async
 
 test("reg: unknown turn does not change context", async () => {
   const r1 = await askQ("Pune 2024");
-  const beforeCtx = JSON.stringify(r1.context);
+ // const beforeCtx = JSON.stringify(r1.context);
   const r2 = await askQ("and in 2022", { context: r1.context });
   // intentionally fail with unknown by asking garbage but keeping context
   const r3 = await askQ("xyzzy quux", { context: r2.context });

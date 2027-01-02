@@ -399,13 +399,7 @@ export default function Assistant() {
   );
 }
 
-function AssistantMessage({
-  data,
-  originalQuestion,
-  onFollowUp,
-  onClarify,
-  onReadAloud,
-}) {
+function AssistantMessage({ data, onFollowUp, onClarify, onReadAloud }) {
   if (!data) return null;
 
   return (

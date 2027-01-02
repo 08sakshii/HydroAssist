@@ -13,12 +13,12 @@ function check(name, condition) {
   }
 }
 
-function warnCheck(name, condition) {
-  if (condition) {
-    console.log(`WARN: ${name}`);
-    warn++;
-  }
-}
+// function warnCheck(name, condition) {
+//   if (condition) {
+//     console.log(`WARN: ${name}`);
+//     warn++;
+//   }
+// }
 
 async function main() {
   // --- Original 13 checks ---

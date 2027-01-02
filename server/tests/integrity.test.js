@@ -60,7 +60,7 @@ test("all districts: status question returns answer, no loop, numbers in facts",
     )
     .all();
   const failures = [];
-  for (const { unit_key, name } of rows) {
+  for (const { name } of rows) {
     const r1 = await askQ(`What is the groundwater status of ${name}?`);
     // Resolved directly or at most one clarify
     if (r1.intent === "clarify") {
@@ -107,7 +107,7 @@ test("same-name districts: 'talukas in X' lists X's units without clarify", asyn
     )
     .all();
   const failures = [];
-  for (const { name, district_key } of sameName) {
+  for (const { name } of sameName) {
     const r = await askQ(`Which talukas in ${name} need attention?`);
     if (r.intent === "clarify") {
       failures.push(`${name}: clarify (should resolve to district)`);
@@ -135,7 +135,7 @@ test("all talukas: '<name> taluka' resolves or clarifies at most once", async ()
     .all();
   const failures = [];
   const seen = new Set();
-  for (const { unit_key, name } of rows) {
+  for (const { name } of rows) {
     // Deduplicate by name (many talukas repeat across districts)
     if (seen.has(name)) continue;
     seen.add(name);

@@ -150,7 +150,7 @@ for (const m of multi) {
   const mLang = ["en", "hi", "mr"].includes(m.lang) ? m.lang : "en";
   let ctx;
   const turns = [];
-  for (const [i, turn] of m.turns.entries()) {
+  for (const [ turn] of m.turns.entries()) {
     const lang = ["en", "hi", "mr"].includes(turn.lang) ? turn.lang : mLang;
     const t0 = performance.now();
     let r;
