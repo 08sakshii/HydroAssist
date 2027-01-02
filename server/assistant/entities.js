@@ -102,6 +102,24 @@ function buildPhraseList(rows) {
   return list;
 }
 
+// Tokens that must never be fuzzy-matched to a place name.
+const FUZZY_STOPWORDS = new Set([
+  "urban",
+  "rural",
+  "city",
+  "north",
+  "south",
+  "east",
+  "west",
+  "central",
+  "taluka",
+  "taluk",
+  "tehsil",
+  "district",
+  "area",
+  "region",
+]);
+
 export function resolveDistrictOrTaluka(lower, db) {
   const rows = db
     .prepare(
@@ -138,8 +156,28 @@ export function resolveDistrictOrTaluka(lower, db) {
   }
 
   rawHits.sort((a, b) => b.end - b.start - (a.end - a.start));
+
+  // Reject a phrase hit that sits strictly inside a longer word of the
+  // space-preserving query (e.g. "wardha" inside "shriwardhan"). The
+  // space-stripped qKey loses token boundaries, so check against `qRaw`.
+  const rawWords = qRaw.split(/\s+/).filter(Boolean);
+  const isMidWord = (h) => {
+    const ph = h.phrase;
+    for (const w of rawWords) {
+      if (w.length > ph.length && w.includes(ph) && w !== ph) {
+        // Only reject if the containing word is not itself an exact phrase
+        const wholePhrase = phrases.some(
+          (p) => p.phrase === normalizeAliasKey(w),
+        );
+        if (!wholePhrase) return true;
+      }
+    }
+    return false;
+  };
+
   const kept = [];
   for (const h of rawHits) {
+    if (isMidWord(h)) continue;
     const contained = kept.some((k) => h.start >= k.start && h.end <= k.end);
     if (!contained) kept.push(h);
   }
@@ -207,7 +245,10 @@ export function resolveDistrictOrTaluka(lower, db) {
     let rowsForTok = null;
     if (byNorm.has(key)) rowsForTok = byNorm.get(key);
     if (!rowsForTok) {
-      const maxDist = allowedDistance(key);
+      // Fuzzy is a last resort for typos: skip common qualifier words and
+      // require a single-edit difference on a reasonably long token.
+      if (FUZZY_STOPWORDS.has(key) || key.length < 5) continue;
+      const maxDist = Math.min(allowedDistance(key), 1);
       if (maxDist > 0) {
         const candidates = [];
         for (const [k, r] of byNorm.entries()) {
