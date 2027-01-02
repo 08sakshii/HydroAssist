@@ -30,7 +30,12 @@ export function openAppDb() {
   const dir = dirname(path);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   appDb = new DatabaseSync(path);
+  appDb.exec("PRAGMA foreign_keys = ON");
   appDb.exec(readFileSync(SCHEMA_PATH, "utf-8"));
+  const authSchema = join(__dirname, "..", "db", "auth_schema.sql");
+  if (existsSync(authSchema)) {
+    appDb.exec(readFileSync(authSchema, "utf-8"));
+  }
   migrateLlmColumns(appDb);
   pruneOld();
   return appDb;
@@ -88,4 +93,16 @@ export function logQuery(entry) {
 export function countLogs() {
   if (!appDb) return 0;
   return appDb.prepare("SELECT COUNT(*) AS n FROM query_log").get().n;
+}
+export function logAuthEvent(event, userId = null) {
+  if (!appDb) return;
+  try {
+    appDb
+      .prepare(
+        "INSERT INTO auth_event (created_at, event, user_id) VALUES (?,?,?)",
+      )
+      .run(new Date().toISOString(), event, userId ?? null);
+  } catch (e) {
+    console.warn("[auth] event log failed:", e.message);
+  }
 }
